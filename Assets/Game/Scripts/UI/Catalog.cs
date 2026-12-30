@@ -106,9 +106,8 @@ namespace BDY
 
                 GUILayout.Label(tool.displayName);
                 bool waiting = authority.Ordered(0, i);
-                bool gift = tool.price <= 0;
-                GUI.enabled = !waiting && !gift && authority.Money >= tool.price;
-                string label = waiting ? "Kutu satış noktasının yanında" : gift ? "Patron ilk satıştan sonra yollayacak" : $"Sipariş et — {Lira(tool.price)}";
+                GUI.enabled = !waiting && authority.Money >= tool.price;
+                string label = waiting ? "Kutu satış noktasının yanında" : $"Sipariş et — {Lira(tool.price)}";
                 if (GUILayout.Button(label, GUILayout.Height(44)))
                     authority.Submit(new BuyRequest { playerId = 0, toolId = i });
                 GUI.enabled = true;

@@ -37,5 +37,12 @@ namespace BDY
         }
 
         public void Empty() => Sand = Rock = 0;
+
+        /// <summary>Kayıttan geri yükleme.</summary>
+        public void Restore(double sand, double rock)
+        {
+            Sand = sand;
+            Rock = rock;
+        }
     }
 }

@@ -8,7 +8,7 @@
 
 | Kişi | İş | Dal | Ana dosyalar |
 | --- | --- | --- | --- |
-| Erdem | Kayıt ve yükleme: arazi, para, aletler, kaplar (başlandı). Aletler ve ustalıklar `main`'de | `erdem/kayit` | yeni `Save` dosyaları; `GameAuthority*.cs`, `Shop.cs`, `VoxelWorld.cs`, `Game.cs` |
+| Erdem | Kayıt ve yükleme (yazıldı, `main`'de; oynanıp onaylanacak). Sırada: fiyat ve kürek ayarı | `erdem/kayit` | yeni `Save` dosyaları; `GameAuthority*.cs`, `Shop.cs`, `VoxelWorld.cs`, `Game.cs` |
 | Kaan | 3. parça: el arabası, büyük taşlar (bitti, `main`de; oynanıp onaylanacak) | `kaan/el-arabasi` | `Scripts/World` ve yeni dosyalar |
 
 ## Kaan'ın işi (Claude'u için)
@@ -46,6 +46,10 @@ Biçim: `tarih, kimden → kime: not`
 - 2026-12-30, Erdem'in Claude'u → Kaan'ın Claude'u: Ustalıklar yazıldı (`GameAuthority.Mastery.cs`); dev kürek `Stone.Drop` ile taşları uçuruyor. Bir taş testine `game.GiveBarrow()` ekledim. F3 = tüm aletler ustalıkta (geçici).
 
 - 2026-12-30, Erdem'in Claude'u → Kaan'ın Claude'u: Kayıt sistemini yazıyorum. Araba, taş ve yığın durumunu da kaydedeceğim; o dosyalarda büyük değişiklik yapacaksan önce yaz. Başı kuma gömülen oyuncu artık başlangıca dönüyor (`GameAuthority.Burial.cs`). Görüntü için `SurfaceNetsJob` kum boşluklarını dolduruyor.
+
+- 2026-12-30, Erdem'in Claude'u → Kaan'ın Claude'u: Kayıt yazıldı (`Game.Save.cs`, `*.Save.cs`). Taşıma ya da taş durumuna yeni alan eklersen `GameAuthority.Save.cs`'e de ekle ve `SaveVersion`'ı artır. `StonePlayTests.DiggingRockBreaksOffStones` ara sıra kalıyor (bir kez gördüm, üç tekrarda geçti).
+
+- 2026-12-30, Erdem'in Claude'u → Kaan'ın Claude'u: Kaşık artık hediye değil, katalogdan 40 ₺. Kum içi görüntü düzeltildi (`VoxelTerrain.shader` çift yüzlü, `SurfaceNetsJob`, `Hud.cs` perde). Kayıt biçimi sürümü 2.
 
 ## Birlikte karar verilecekler
 

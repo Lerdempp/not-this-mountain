@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace BDY
 {
     /// <summary>Sahnedeki tek başlangıç noktası: araziyi, yetkiliyi ve oyuncuyu kurar.</summary>
-    public class Game : MonoBehaviour
+    public partial class Game : MonoBehaviour
     {
         [SerializeField] GameConfig config;
 
@@ -68,6 +68,8 @@ namespace BDY
             money = Key("<Keyboard>/f2");
             mastery = Key("<Keyboard>/f3");
 
+            StartSaving();
+
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-benchmark") >= 0)
                 gameObject.AddComponent<Benchmark>().Init(this);
         }
@@ -99,15 +101,21 @@ namespace BDY
 
         void Update()
         {
+            AutoSave();
             if (!Player.InputEnabled) return;
             if (click.WasPressedThisFrame() && !Catalog.Open) Cursor.lockState = CursorLockMode.Locked;
             if (money.WasPressedThisFrame()) Authority.GiveTestMoney(500);
             if (mastery.WasPressedThisFrame()) Authority.GiveTestMastery(0);
             if (escape.WasPressedThisFrame()) Cursor.lockState = CursorLockMode.None;
             Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
-            if (reset.WasPressedThisFrame()) Rebuild(VoxelSize);
+            if (reset.WasPressedThisFrame())
+            {
+                SaveBeforeReset();
+                Rebuild(VoxelSize);
+            }
             if (voxel.WasPressedThisFrame())
             {
+                SaveBeforeReset();
                 var options = config.voxelSizeOptions;
                 int i = Array.FindIndex(options, o => Mathf.Approximately(o, VoxelSize));
                 Rebuild(options[(i + 1) % options.Length]);

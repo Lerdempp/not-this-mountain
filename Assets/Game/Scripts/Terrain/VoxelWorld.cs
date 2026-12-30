@@ -8,7 +8,7 @@ using Unity.Mathematics;
 namespace BDY
 {
     /// <summary>Voxel verisi, kazma ve kum simülasyonu. Sahneden bağımsızdır.</summary>
-    public unsafe class VoxelWorld : IDisposable
+    public unsafe partial class VoxelWorld : IDisposable
     {
         public const int MaxSandChunks = 400;
         public const int MaxRollReach = 12;
@@ -167,6 +167,13 @@ namespace BDY
         }
 
         /// <summary>Bir işin yazdığı blokları uyandırır ve o chunk'ların mesh'ini kirli sayar.</summary>
+        void Remesh(int3 coord, HashSet<int> remesh)
+        {
+            if (!InDims(coord)) return;
+            int ci = access.ChunkIndex(coord);
+            if (chunks[ci].state != ChunkState.Air) remesh.Add(ci);
+        }
+
         void Touch(int ci, NativeArray<ulong> wakes, int n, HashSet<int> remesh)
         {
             int3 c = access.ChunkCoord(ci);
@@ -180,6 +187,10 @@ namespace BDY
                 Materialize(ni);
                 Wake(ni, blocks);
                 remesh.Add(ni);
+                modified.Add(ni);
+                // Görüntüdeki boşluk doldurma 6 voxel öteden etkilenir: üst ve alt komşu da yenilenir.
+                if ((blocks & 0xFFFFUL) != 0 && neighbour.y > 0) Remesh(neighbour - new int3(0, 1, 0), remesh);
+                if ((blocks >> 48) != 0) Remesh(neighbour + new int3(0, 1, 0), remesh);
             }
         }
 

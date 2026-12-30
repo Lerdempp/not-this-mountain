@@ -78,9 +78,7 @@ namespace BDY
         public const int DoomToolId = 100;
         public const float UseRange = 3f;
         public const float FallTime = 2.5f;
-        const int GiftTool = 1;   // kaşık
         const int Nobody = -1;
-        double sales;   // takımın toplam satışı
 
         readonly VoxelTerrain terrain;
         readonly GameConfig config;
@@ -240,7 +238,6 @@ namespace BDY
             upgrades.Clear();
             Deliveries.Clear();
             ResetCarry();
-            sales = 0;
             shop.Reset();
         }
 
@@ -285,12 +282,6 @@ namespace BDY
             EmptyCarry(player);
             shop.Earn(value);
             Sold?.Invoke(value);
-            sales += value;
-            if (sales >= config.spoonGiftSales && shop.TryGift(player, GiftTool))
-            {
-                Drop(player, GiftTool);
-                Notice?.Invoke("Patron: \"Al şu kaşığı, tırnakların şirket malı.\"");
-            }
         }
 
         void Open(int player, Delivery box)

@@ -17,6 +17,7 @@ namespace BDY.PlayTests
         [UnitySetUp]
         public IEnumerator Open()
         {
+            Game.SaveEnabled = false;   // testler oyuncunun kaydına dokunmaz
             SceneManager.LoadScene("Kazma");
             yield return null;
             yield return null;
