@@ -8,7 +8,7 @@ namespace BDY
     /// Ortak kasa, oyuncuların kişisel aletleri ile geliştirmeleri ve ortak taşıma kabı. Sahneden bağımsızdır.
     /// 0 numaralı alet (el) herkeste baştan vardır.
     /// </summary>
-    public class Shop
+    public partial class Shop
     {
         readonly ToolDefinition[] tools;
         readonly HashSet<(int player, int tool)> owned = new HashSet<(int, int)>();
@@ -64,8 +64,6 @@ namespace BDY
             return true;
         }
 
-        /// <summary>Patronun parasız yolladığı alet.</summary>
-        public bool TryGift(int player, int tool) => Valid(tool) && !Ordered(player, tool) && ordered.Add((player, tool));
 
         public void Deliver(int player, int tool)
         {

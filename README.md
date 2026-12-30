@@ -22,3 +22,7 @@ WASD yürü, Shift koş, Boşluk zıpla, sol tık kaz, E boşalt / al / sat, Q k
 - Unity'de eklenen her dosyanın `.meta` dosyasını da commit et.
 - Dosya taşıma ve ad değiştirmeyi Unity içinden yap.
 - Aynı anda tek aşama yapılır. Kimin hangi maddeyi aldığını baştan konuşun.
+
+## Kayıt
+
+Oyun dakikada bir ve çıkışta kendiliğinden kaydeder: `%USERPROFILE%\AppData\LocalLow\BuDagdaYok\Bu Dagda Yok\kayit.bdy` (önceki hâli `.yedek`). `R` ve `V` her şeyi sıfırlar; sıfırlamadan önceki hâl `kayit.bdy.sifirlama-oncesi` dosyasında kalır. Geri almak için oyunu kapatıp onu `kayit.bdy` adıyla kopyala.

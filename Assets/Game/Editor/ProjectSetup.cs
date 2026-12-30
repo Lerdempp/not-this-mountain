@@ -55,7 +55,7 @@ namespace BDY.EditorTools
             });
 
             var hand = Tool("1 El", "El", ToolVisual.Hand, 0.01f, 0.03f, 0.55f, 0.4f, new Vector3(1.4f, 0.7f, 0.8f), 2f, 2.5f, 0.12f, 0.75f, 0.03f, 0f, 5f);
-            var spoon = Tool("2 Kasik", "Kaşık", ToolVisual.Spoon, 0.05f, 0.2f, 0.4f, 0.28f, new Vector3(0.8f, 0.8f, 1.35f), 2f, 2.6f, 0.08f, 1.6f, 0.06f, 0f, 20f);
+            var spoon = Tool("2 Kasik", "Kaşık", ToolVisual.Spoon, 0.05f, 0.2f, 0.4f, 0.28f, new Vector3(0.8f, 0.8f, 1.35f), 2f, 2.6f, 0.08f, 1.6f, 0.06f, 40f, 20f);
             var shovel = Tool("3 Kurek", "Kürek", ToolVisual.Shovel, 0.4f, 2.5f, 0.8f, 0.5f, new Vector3(1.45f, 0.65f, 1.1f), 4f, 3.2f, 0.45f, 0.95f, 0.3f, 500f, 100f);
             var steel = Tool("4 Celik Kurek", "Çelik Kürek", ToolVisual.SteelShovel, 4f, 18f, 0.8f, 0.6f, new Vector3(1.4f, 0.7f, 1.1f), 4f, 3.4f, 0.55f, 0.85f, 3f, 8000f, 160f);
             var giant = Tool("5 Dev Kurek", "Dev Kürek", ToolVisual.GiantShovel, 25f, 100f, 1f, 0.8f, new Vector3(1.5f, 0.8f, 1.1f), 4f, 5f, 0.8f, 0.7f, 25f, 80000f, 1600f);

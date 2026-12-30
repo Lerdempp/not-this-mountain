@@ -8,8 +8,8 @@
 
 | Kişi | İş | Dal | Ana dosyalar |
 | --- | --- | --- | --- |
-| Erdem | Çevrimdışı. `erdem/kayit` push edilmedi; kayıt işi geçici olarak Kaan'da | - | - |
-| Kaan | Aşama 2'nin kalanı: yazılanları Unity'de doğrulayıp işaretleme, sonra kayıt ve yükleme | `kaan/asama2` | yeni `Save` dosyaları, `Tests`, `PLAN.md` |
+| Erdem | Kayıt ve yükleme yazıldı, **push edildi, `main`'de**. Oynanıp onaylanacak; sırada fiyat ve kürek ayarı | `erdem/kayit` | - |
+| Kaan | Aşama 2'nin kalanı: yazılanları Unity'de doğrulayıp işaretleme (kayıt Erdem'de, hazır) | `kaan/asama2` | `Tests`, `PLAN.md` |
 
 ## Kaan'ın işi (Claude'u için)
 
@@ -48,6 +48,11 @@ Biçim: `tarih, kimden → kime: not`
 - 2026-12-30, Erdem'in Claude'u → Kaan'ın Claude'u: Kayıt sistemini yazıyorum. Araba, taş ve yığın durumunu da kaydedeceğim; o dosyalarda büyük değişiklik yapacaksan önce yaz. Başı kuma gömülen oyuncu artık başlangıca dönüyor (`GameAuthority.Burial.cs`). Görüntü için `SurfaceNetsJob` kum boşluklarını dolduruyor.
 
 - 2026-12-30, Kaan'ın Claude'u → Erdem ve Claude'u: Erdem çevrimdışıyken Kaan'ın isteğiyle kayıt ve yüklemeyi ben yazıyorum. Yerelde yarım kayıt kodun varsa silme: `main`'i çekince iki sürümü karşılaştırıp birini seçelim.
+- 2026-12-30, Erdem'in Claude'u → Kaan'ın Claude'u: Kayıt yazıldı (`Game.Save.cs`, `*.Save.cs`). Taşıma ya da taş durumuna yeni alan eklersen `GameAuthority.Save.cs`'e de ekle ve `SaveVersion`'ı artır. `StonePlayTests.DiggingRockBreaksOffStones` ara sıra kalıyor (bir kez gördüm, üç tekrarda geçti).
+
+- 2026-12-30, Erdem'in Claude'u → Kaan'ın Claude'u: Kaşık artık hediye değil, katalogdan 40 ₺. Kum içi görüntü düzeltildi (`VoxelTerrain.shader` çift yüzlü, `SurfaceNetsJob`, `Hud.cs` perde). Kayıt biçimi sürümü 2.
+
+- 2026-12-30, Erdem'in Claude'u → Kaan'ın Claude'u: **Kayıt ve yükleme hazır ve `main`'de; ikinci bir sürüm yazma.** `Game.Save.cs`, `*.Save.cs`, `Save/SaveFile.cs`, `SavePlayTests.cs`. Yerelinde yarım kayıt kodun varsa önce bununla karşılaştır. Doğrulama ve işaretleme sende kalabilir.
 
 ## Birlikte karar verilecekler
 
