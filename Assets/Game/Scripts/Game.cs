@@ -14,9 +14,10 @@ namespace BDY
         public GameAuthority Authority { get; private set; }
         public PlayerController Player { get; private set; }
         public ToolUser User { get; private set; }
+        public Catalog Catalog { get; private set; }
         public float VoxelSize { get; private set; }
 
-        InputAction reset, voxel, escape, click;
+        InputAction reset, voxel, escape, click, money;
 
         public void SetConfig(GameConfig value) => config = value;
 
@@ -45,11 +46,13 @@ namespace BDY
 
             Authority.PlayerPosition = _ => Player.transform.position;
             Authority.SellPosition = SellPoint.Position;
-            Authority.PlaceBucket(SellPoint.BucketPosition);
             new GameObject("Satış noktası").AddComponent<SellPoint>().Init(config);
             var carry = body.AddComponent<CarryView>();
             carry.Init(Player, User, Authority, config);
             gameObject.AddComponent<BucketView>().Init(Authority, config, carry.Sand);
+            gameObject.AddComponent<DeliveryView>().Init(Authority, config);
+            Catalog = gameObject.AddComponent<Catalog>();
+            Catalog.Init(this);
 
             gameObject.AddComponent<DigFeedback>().Init(Player, Authority, Terrain, config);
             gameObject.AddComponent<Hud>().Init(this);
@@ -58,6 +61,7 @@ namespace BDY
             voxel = Key("<Keyboard>/v");
             escape = Key("<Keyboard>/escape");
             click = Key("<Mouse>/leftButton");
+            money = Key("<Keyboard>/f2");
 
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-benchmark") >= 0)
                 gameObject.AddComponent<Benchmark>().Init(this);
@@ -88,7 +92,8 @@ namespace BDY
         void Update()
         {
             if (!Player.InputEnabled) return;
-            if (click.WasPressedThisFrame()) Cursor.lockState = CursorLockMode.Locked;
+            if (click.WasPressedThisFrame() && !Catalog.Open) Cursor.lockState = CursorLockMode.Locked;
+            if (money.WasPressedThisFrame()) Authority.GiveTestMoney(500);
             if (escape.WasPressedThisFrame()) Cursor.lockState = CursorLockMode.None;
             Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
             if (reset.WasPressedThisFrame()) Rebuild(VoxelSize);

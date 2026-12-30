@@ -6,7 +6,6 @@ namespace BDY
     public class SellPoint : MonoBehaviour
     {
         public static readonly Vector3 Position = new Vector3(5f, 0f, 61f);
-        public static readonly Vector3 BucketPosition = new Vector3(1.5f, 0f, 60f);
 
         public void Init(GameConfig config)
         {
@@ -21,19 +20,28 @@ namespace BDY
         }
 
 
-        /// <summary>Üstü açık kova: taban ve çepeçevre tahtalar. Verilen boy yüksekliktir.</summary>
-        public static void Bucket(Transform root, float size, GameConfig config)
+        /// <summary>Kabın yarıçapı; boy kovanın yüksekliğidir.</summary>
+        public static float Radius(float size, ContainerVisual visual) => size * (visual == ContainerVisual.Basket ? 0.75f : 0.45f);
+
+        /// <summary>Üstü açık kap: metal kova ya da daha geniş, tahta sepet.</summary>
+        public static void Bucket(Transform root, float size, GameConfig config, ContainerVisual visual)
         {
             const int Sides = 10;
-            float radius = size * 0.45f;
-            Part(root, PrimitiveType.Cylinder, new Vector3(0, size * 0.03f, 0), new Vector3(radius * 2f, size * 0.03f, radius * 2f), config.metalMaterial, false);
+            float radius = Radius(size, visual);
+            bool basket = visual == ContainerVisual.Basket;
+            var material = basket ? config.woodMaterial : config.metalMaterial;
+            Part(root, PrimitiveType.Cylinder, new Vector3(0, size * 0.03f, 0), new Vector3(radius * 2f, size * 0.03f, radius * 2f), material, false);
             for (int i = 0; i < Sides; i++)
             {
                 float angle = i * 360f / Sides;
                 var turn = Quaternion.Euler(0, angle, 0);
                 var side = Part(root, PrimitiveType.Cube, turn * new Vector3(0, size * 0.5f, radius),
-                    new Vector3(radius * 0.66f, size, size * 0.04f), config.metalMaterial, false);
+                    new Vector3(radius * (basket ? 0.5f : 0.66f), size, size * 0.04f), material, false);
                 side.localRotation = turn;
+                if (!basket) continue;
+                var rim = Part(root, PrimitiveType.Cube, turn * new Vector3(0, size, radius),
+                    new Vector3(radius * 0.66f, size * 0.1f, size * 0.1f), material, false);
+                rim.localRotation = turn;
             }
         }
 

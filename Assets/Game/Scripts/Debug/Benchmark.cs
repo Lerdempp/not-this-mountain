@@ -57,7 +57,9 @@ namespace BDY
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             game.Player.InputEnabled = false;
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-benchTrade") >= 0)
+            bool trade = Array.IndexOf(Environment.GetCommandLineArgs(), "-benchTrade") >= 0;
+            if (!trade) game.Authority.GrantAll(0);
+            if (trade)
             {
                 yield return Trade();
                 Application.Quit();
@@ -124,12 +126,20 @@ namespace BDY
         {
             var authority = game.Authority;
             yield return new WaitForSeconds(1f);
-            game.Player.Teleport(new Vector3(1.5f, 0.1f, 62f), 180f, 35f);
-            yield return new WaitForSeconds(1f);
+            Line($"Baslangicta kap var: {authority.HasContainer}");
+            authority.GiveTestMoney(30);
+            authority.Submit(new BuyContainerRequest { containerId = 0 });
+            yield return new WaitForSeconds(3f);
+            var box = authority.Deliveries[0].position;
+            game.Player.Teleport(box + new Vector3(0, 0.1f, 1.8f), 180f, 35f);
+            yield return new WaitForSeconds(0.5f);
+            authority.Submit(new UseRequest());
+            yield return new WaitForSeconds(0.5f);
             yield return Shot("t1_kova");
             authority.Submit(new UseRequest());
             yield return new WaitForSeconds(0.5f);
             Line($"Kova alindi: {authority.HasBucket(0)}");
+            authority.GrantAll(0);
 
             Place(44f, -10f, 40f);
             yield return new WaitForSeconds(0.5f);
@@ -170,6 +180,56 @@ namespace BDY
             yield return new WaitForSeconds(0.3f);
             Line($"Satis sonrasi kasa {N(authority.Money)} TL, kovada {N(cargo.Total)}");
             yield return Shot("t4_satildi");
+            // Patronun hediyesi ve katalog: kutuyu ac, para ver, gelistir.
+            yield return new WaitForSeconds(3f);
+            authority.Reset();
+            yield return new WaitForSeconds(0.3f);
+            var hand = authority.Load(0, 0);
+            hand.Add(0.03, 0);
+            game.Player.Teleport(new Vector3(3f, 0.1f, 63f), 180f, 20f);
+            yield return new WaitForSeconds(0.3f);
+            authority.Submit(new UseRequest());
+            yield return new WaitForSeconds(3f);
+            Line($"Hediye kutusu: {authority.Deliveries.Count}, kasik bizde: {authority.Owns(0, 1)}");
+            game.Player.Teleport(authority.Deliveries[0].position + new Vector3(0, 0.1f, 1.8f), 180f, 30f);
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("t5_kutu");
+            authority.Submit(new UseRequest());
+            yield return new WaitForSeconds(0.3f);
+            Line($"Kutu acildi, kasik bizde: {authority.Owns(0, 1)}");
+            authority.GiveTestMoney(1000);
+            authority.Submit(new BuyRequest { toolId = 2 });
+            authority.Submit(new UpgradeRequest { toolId = 1, track = UpgradeTrack.Width });
+            authority.Submit(new UpgradeRequest { toolId = 1, track = UpgradeTrack.Speed });
+            authority.Submit(new UpgradeRequest { toolId = 1, track = UpgradeTrack.Power });
+            yield return new WaitForSeconds(0.3f);
+            game.User.Equip(1);
+            Line($"Kurek siparisi: {authority.Ordered(0, 2)}, kasik seviyeleri {authority.Levels(0, 1).width}{authority.Levels(0, 1).speed}{authority.Levels(0, 1).power}, kasa {N(authority.Money)}");
+            game.Catalog.Show(CatalogPage.Digging);
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("t6_katalog");
+            authority.GiveTestMoney(1000);
+            authority.Submit(new BuyContainerRequest { containerId = 0 });
+            yield return new WaitForSeconds(3f);
+            game.Player.Teleport(authority.Deliveries.Find(d => d.containerId == 0).position + new Vector3(0, 0.1f, 1.8f), 180f, 35f);
+            yield return new WaitForSeconds(0.3f);
+            authority.Submit(new UseRequest());
+            yield return new WaitForSeconds(0.3f);
+            authority.Submit(new BuyContainerRequest { containerId = 1 });
+            yield return new WaitForSeconds(3f);
+            var parcel = authority.Deliveries.Find(d => d.containerId == 1).position;
+            game.Player.Teleport(parcel + new Vector3(0, 0.1f, 1.8f), 180f, 35f);
+            game.Catalog.Show(CatalogPage.Carrying);
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("t7_tasima");
+            authority.Submit(new UseRequest());
+            yield return new WaitForSeconds(0.3f);
+            game.Catalog.Show(CatalogPage.Closed);
+            authority.Bucket.Add(1.5, 0);
+            game.Player.Teleport(authority.BucketPosition + new Vector3(0, 0.1f, 1.8f), 180f, 35f);
+            yield return new WaitForSeconds(0.5f);
+            Line($"Kap: {authority.Bucket.Name} {N(authority.Bucket.Capacity)} m3");
+            yield return Shot("t8_sepet");
             Line($"Korunum hatasi: {game.Terrain.World.ConservationError()} - konsol hatasi: {errors}");
         }
 

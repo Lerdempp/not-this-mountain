@@ -21,6 +21,8 @@ namespace BDY
         float saleUntil;
         string fullText;
         float fullUntil;
+        string notice;
+        float noticeUntil;
 
         static string Lira(double value) => value.ToString(value < 100 ? "0.#" : "#,0", Turkish) + " ₺";
 
@@ -28,7 +30,8 @@ namespace BDY
         {
             this.game = game;
             game.Authority.Dug += OnDug;
-            game.Authority.Refused += cargo => { fullText = cargo.Name + " doldu! Kovaya boşalt"; fullUntil = Time.time + 0.6f; };
+            game.Authority.Notice += text => { notice = text; noticeUntil = Time.time + 4f; };
+            game.Authority.Refused += cargo => { fullText = cargo.Name + " doldu!"; fullUntil = Time.time + 0.6f; };
             game.Authority.Sold += value => { saleText = $"+{Lira(value)}"; saleUntil = Time.time + 2f; };
             toggle = new InputAction("Ölçümler", binding: "<Keyboard>/f1");
             toggle.Enable();
@@ -75,17 +78,20 @@ namespace BDY
             var tool = game.Authority.Tool(game.User.ToolId);
             string tools = "";
             for (int i = 0; i < game.Config.tools.Length; i++)
+                if (game.Authority.Owns(0, i))
                 tools += (i == game.User.ToolId ? $"<b>[{i + 1} {game.Config.tools[i].displayName}]</b>  " : $"{i + 1} {game.Config.tools[i].displayName}  ");
             if (game.User.ToolId == GameAuthority.DoomToolId) tools += $"<b>[{tool.displayName}]</b>";
             Shadowed(new Rect(16, Screen.height - 34, Screen.width, 30), tools, small);
 
-            Shadowed(new Rect(16, 12, 460, 200),
-                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q kovayı koy · 1/2/3 alet · Esc imleç\n" +
-                "K test küreği (geçici) · V voxel boyutu\nR her şeyi sıfırla · F1 ölçümler", small);
+            Shadowed(new Rect(16, 12, 460, 220),
+                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q kabı koy · Tab katalog\n1/2/3 alet · Esc imleç\n" +
+                "K test küreği (geçici) · V voxel boyutu\nR her şeyi sıfırla · F1 ölçümler · F2 test parası", small);
 
-            if (Cursor.lockState != CursorLockMode.Locked)
+            if (Cursor.lockState != CursorLockMode.Locked && !game.Catalog.Open)
                 Shadowed(new Rect(0, Screen.height / 2f + 30, Screen.width, 50), "Başlamak için tıkla", big);
 
+            if (game.Catalog.Open) return;
+            if (Time.time < noticeUntil) Shadowed(new Rect(0, 100, Screen.width, 50), notice, big);
             DrawCargo();
 
             if (!stats) return;
@@ -122,22 +128,24 @@ namespace BDY
             float distance = Vector3.Distance(game.Player.transform.position, SellPoint.Position);
             Shadowed(new Rect(bar.x, bar.y + 20, 400, 24), $"Satış noktası: {distance:0} m", small);
             var bucket = authority.Bucket;
+            string kind = authority.HasContainer ? bucket.Name : "";
             string held = $"{bucket.Total.ToString("0.00", Turkish)} / {bucket.Capacity.ToString("0.##", Turkish)} m³";
-            if (authority.HasBucket(0)) Shadowed(new Rect(bar.x, bar.y - 46, 500, 24), "Elindeki kova: " + held, small);
+            if (authority.HasBucket(0)) Shadowed(new Rect(bar.x, bar.y - 46, 500, 24), "Elinde: " + kind + " " + held, small);
             if (authority.BucketOnGround)
             {
 
                 float away = Vector3.Distance(game.Player.transform.position, authority.BucketPosition);
                 Shadowed(new Rect(bar.x, bar.y - 46, 500, 24),
-                    $"Yerdeki kova: {held} · {away:0} m", small);
+                    $"Yerde: {kind} {held} · {away:0} m", small);
             }
 
             string hint =
-                authority.CanPour(0) ? "E: kovaya boşalt" :
-                authority.NearBucket(0) ? "E: kovayı al" :
+                authority.NearDelivery(0) != null ? "E: kutuyu aç" :
+                authority.CanPour(0) ? "E: boşalt (" + kind + ")" :
+                authority.NearBucket(0) ? "E: al (" + kind + ")" :
                 authority.NearSell(0) && authority.SaleValue(0) > 0 ? "E: sat (" + Lira(authority.SaleValue(0)) + ")" :
                 Time.time < fullUntil ? fullText :
-                cargo.IsFull && !doom ? "Doldu! Kovaya boşalt" :
+                cargo.IsFull && !doom ? (authority.HasContainer ? "Doldu! Kaba boşalt" : "Doldu! Satış noktasına götür") :
                 Time.time < saleUntil ? saleText : null;
             if (hint != null) Shadowed(new Rect(0, Screen.height / 2f + 80, Screen.width, 50), hint, big);
         }
