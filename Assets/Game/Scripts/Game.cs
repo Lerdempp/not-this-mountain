@@ -45,11 +45,12 @@ namespace BDY
 
             Authority.PlayerPosition = _ => Player.transform.position;
             Authority.SellPosition = SellPoint.Position;
-            Authority.PlaceBucket(SellPoint.BucketPosition);
+            for (int i = 0; i < config.containers.Length; i++)
+                Authority.AddContainer(config.containers[i], SellPoint.ParkPosition(i));
             new GameObject("Satış noktası").AddComponent<SellPoint>().Init(config);
             var carry = body.AddComponent<CarryView>();
             carry.Init(Player, User, Authority, config);
-            gameObject.AddComponent<BucketView>().Init(Authority, config, carry.Sand);
+            gameObject.AddComponent<CarrierView>().Init(Player, Authority, config, carry.Sand);
 
             gameObject.AddComponent<DigFeedback>().Init(Player, Authority, Terrain, config);
             gameObject.AddComponent<Hud>().Init(this);

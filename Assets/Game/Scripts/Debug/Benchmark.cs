@@ -127,22 +127,23 @@ namespace BDY
             game.Player.Teleport(new Vector3(1.5f, 0.1f, 62f), 180f, 35f);
             yield return new WaitForSeconds(1f);
             yield return Shot("t1_kova");
+            var bucket = authority.Carriers[0];
             authority.Submit(new UseRequest());
             yield return new WaitForSeconds(0.5f);
-            Line($"Kova alindi: {authority.HasBucket(0)}");
+            Line($"Kova alindi: {!bucket.OnGround}");
 
             Place(44f, -10f, 40f);
             yield return new WaitForSeconds(0.5f);
             authority.Submit(new PutRequest { position = game.Player.transform.position + game.Player.transform.forward });
             yield return new WaitForSeconds(0.3f);
-            Line($"Kova yere kondu: {authority.BucketOnGround}");
+            Line($"Kova yere kondu: {bucket.OnGround}");
             game.User.Equip(2);
             yield return new WaitForSeconds(0.5f);
             game.User.AutoDig = true;
             yield return new WaitForSeconds(3f);
             game.User.AutoDig = false;
             var load = authority.Load(0, 2);
-            var cargo = authority.Bucket;
+            var cargo = bucket.Cargo;
             Line($"Kurekte {N(load.Total)} / {N(load.Capacity)} m3, dolu: {load.IsFull}, kovada {N(cargo.Total)}");
             yield return Shot("t2_kurek_dolu");
             for (int trip = 0; trip < 2; trip++)
@@ -157,11 +158,11 @@ namespace BDY
             Line($"Tepeden kalkan {N(game.Terrain.World.RemovedVolume)} m3");
             yield return Shot("t2_kova_dolu");
             load.Empty();
-            game.Player.Teleport(authority.BucketPosition + new Vector3(0, 0.1f, 1f), 180f, 35f);
+            game.Player.Teleport(bucket.Position + new Vector3(0, 0.1f, 1f), 180f, 35f);
             yield return new WaitForSeconds(0.5f);
             authority.Submit(new UseRequest());
             yield return new WaitForSeconds(0.3f);
-            Line($"Kova geri alindi: {authority.HasBucket(0)}");
+            Line($"Kova geri alindi: {!bucket.OnGround}");
 
             game.Player.Teleport(new Vector3(5f, 0.1f, 63.3f), 180f, 20f);
             yield return new WaitForSeconds(1f);

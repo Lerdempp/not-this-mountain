@@ -40,11 +40,10 @@ namespace BDY
     /// Kazma, taşıma, para ve satışın tek yetkili yeri. Aleti, hızı, isabeti, kapasiteyi ve
     /// uzaklığı istemciye güvenmeden kendisi belirler.
     /// </summary>
-    public class GameAuthority
+    public partial class GameAuthority
     {
         public const int DoomToolId = 100;
         public const float UseRange = 3f;
-        const int Nobody = -1;
 
         readonly VoxelTerrain terrain;
         readonly GameConfig config;
@@ -57,12 +56,6 @@ namespace BDY
         /// <summary>Oyuncunun yetkili konumu.</summary>
         public Func<int, Vector3> PlayerPosition;
         public Vector3 SellPosition;
-        /// <summary>Ortak kova: ya bir oyuncunun elinde ya da yerde durur.</summary>
-        public Cargo Bucket { get; private set; }
-        public Vector3 BucketPosition { get; private set; }
-        public bool BucketOnGround => holder == Nobody;
-        Vector3 bucketStart;
-        int holder = Nobody;
         /// <summary>Yalnızca ölçüm koşusu için: yük tutulmaz, kazma hiç durmaz.</summary>
         public bool IgnoreCargo;
         /// <summary>Ortak kasa (₺).</summary>
@@ -78,7 +71,6 @@ namespace BDY
         {
             this.terrain = terrain;
             this.config = config;
-            Bucket = new Cargo { Name = config.containers[0].displayName, Capacity = config.containers[0].capacity };
             terrain.Simulating += Process;
         }
 
@@ -102,26 +94,6 @@ namespace BDY
             return load;
         }
 
-        public bool HasBucket(int playerId) => holder == playerId;
-        public bool NearSell(int playerId) => Near(playerId, SellPosition);
-        public bool NearBucket(int playerId) => BucketOnGround && Near(playerId, BucketPosition);
-        /// <summary>Satışta eldeki kovayla birlikte aletin üstündeki de sayılır.</summary>
-        public double SaleValue(int playerId)
-        {
-            double value = loads.TryGetValue(playerId, out var load) ? load.Value(config.sand, config.rock) : 0;
-            return HasBucket(playerId) ? value + Bucket.Value(config.sand, config.rock) : value;
-        }
-
-        /// <summary>E tuşu yerdeki kovaya boşaltır mı?</summary>
-        public bool CanPour(int playerId) =>
-            NearBucket(playerId) && !Bucket.IsFull && loads.TryGetValue(playerId, out var load) && load.Total > 0;
-
-        /// <summary>Kovayı başlangıç yerine koyar.</summary>
-        public void PlaceBucket(Vector3 position) => bucketStart = BucketPosition = position;
-
-        bool Near(int playerId, Vector3 point) =>
-            PlayerPosition != null && (PlayerPosition(playerId) - point).sqrMagnitude <= UseRange * UseRange;
-
         public void Submit(DigRequest request) => digs.Enqueue(request);
         public void Submit(UseRequest request) => uses.Enqueue(request);
         public void Submit(PutRequest request) => puts.Enqueue(request);
@@ -132,9 +104,7 @@ namespace BDY
             digs.Clear();
             uses.Clear();
             puts.Clear();
-            Bucket.Empty();
-            holder = Nobody;
-            BucketPosition = bucketStart;
+            ResetCarriers();
             loads.Clear();
             Money = 0;
         }
@@ -144,46 +114,14 @@ namespace BDY
             while (uses.Count > 0) Execute(uses.Dequeue());
             while (puts.Count > 0) Execute(puts.Dequeue());
             while (digs.Count > 0) Execute(digs.Dequeue());
-            if (BucketOnGround) Settle();
-        }
-
-        void Execute(UseRequest request)
-        {
-            int player = request.playerId;
-            if (NearBucket(player))
-            {
-                if (CanPour(player)) loads[player].MoveTo(Bucket);
-                else holder = player;
-                return;
-            }
-            double value = SaleValue(player);
-            if (!NearSell(player) || value <= 0) return;
-            if (loads.TryGetValue(player, out var load)) load.Empty();
-            if (HasBucket(player)) Bucket.Empty();
-            Money += value;
-            Sold?.Invoke(value);
-        }
-
-        void Execute(PutRequest request)
-        {
-            if (!HasBucket(request.playerId) || !Near(request.playerId, request.position)) return;
-            holder = Nobody;
-            BucketPosition = request.position;
-            Settle();
-        }
-
-        /// <summary>Kova zemine oturur: altı kazılırsa düşer, üstüne kum akarsa yüzeye çıkar.</summary>
-        void Settle()
-        {
-            var p = BucketPosition;
-            p.y = terrain.World.Raycast(p + Vector3.up * 0.5f, Vector3.down, 40f, out var ground) ? ground.y : 0f;
-            BucketPosition = p;
+            SettleCarriers();
         }
 
         void Execute(DigRequest request)
         {
             var tool = Tool(request.toolId);
             if (tool == null) return;
+            if (Held(request.playerId)?.Definition.needsBothHands == true) return;
 
             var levels = Levels(request.playerId, request.toolId);
             nextAllowed.TryGetValue(request.playerId, out float next);

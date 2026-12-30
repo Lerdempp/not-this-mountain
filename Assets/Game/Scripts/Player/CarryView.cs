@@ -3,12 +3,12 @@ using UnityEngine.Rendering;
 
 namespace BDY
 {
-    /// <summary>Aletin ucunda biriken yükü ve eldeyken kovayı gösterir.</summary>
+    /// <summary>Aletin ucunda biriken yükü gösterir.</summary>
     public class CarryView : MonoBehaviour
     {
         GameAuthority authority;
         ToolUser user;
-        Transform bucket, bucketLoad, mound;
+        Transform mound;
         Vector3 moundSize;
 
         public Material Sand { get; private set; }
@@ -20,24 +20,11 @@ namespace BDY
             Sand = new Material(config.skinMaterial);
             Sand.SetColor("_BaseColor", config.sand.color);
 
-            bucket = new GameObject("Eldeki kova").transform;
-            bucket.SetParent(player.Eye.transform, false);
-            bucket.localPosition = new Vector3(-0.3f, -0.3f, 0.55f);
-            SellPoint.Bucket(bucket, 0.18f, config);
-            bucketLoad = SellPoint.Part(bucket, PrimitiveType.Cylinder, Vector3.zero, Vector3.one, Sand, false);
-            foreach (var renderer in bucket.GetComponentsInChildren<MeshRenderer>())
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         void LateUpdate()
         {
             if (authority == null || user.Model == null) return;
-
-            bucket.gameObject.SetActive(authority.HasBucket(0));
-            float inBucket = Mathf.Clamp01((float)(authority.Bucket.Total / authority.Bucket.Capacity));
-            bucketLoad.gameObject.SetActive(inBucket > 0);
-            bucketLoad.localScale = new Vector3(0.14f, 0.001f + 0.075f * inBucket, 0.14f);
-            bucketLoad.localPosition = new Vector3(0, 0.008f + 0.075f * inBucket, 0);
 
             if (user.ToolId == GameAuthority.DoomToolId) return;
             var load = authority.Load(0, user.ToolId);

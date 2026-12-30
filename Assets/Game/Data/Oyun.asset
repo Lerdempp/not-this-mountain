@@ -26,6 +26,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 928748bcdd6f880409535053b3b6df11, type: 2}
   containers:
   - {fileID: 11400000, guid: f9fb65b7d3382a84c9ba453ff3b50bac, type: 2}
+  - {fileID: 11400000, guid: 5da99a0e4a9aa88458b612f4526563ef, type: 2}
   doomShovelTest: {fileID: 11400000, guid: 0c6235193e766574b9083f7c192c2edf, type: 2}
   terrainMaterial: {fileID: 2100000, guid: ff9c61a341b23f8459a5b2687ade56e2, type: 2}
   groundMaterial: {fileID: 2100000, guid: 844b0cb2489d34e47ba3686b98b4e01a, type: 2}

@@ -13,6 +13,8 @@ namespace BDY
         public Camera Eye { get; private set; }
         public VoxelTerrain Terrain;
         public bool InputEnabled = true;
+        /// <summary>Taşınan yükün yavaşlatması.</summary>
+        public float SpeedFactor = 1f;
 
         CharacterController body;
         InputAction move, look, jump, run;
@@ -78,7 +80,7 @@ namespace BDY
             transform.rotation = Quaternion.Euler(0, yaw, 0);
 
             Vector2 input = locked ? move.ReadValue<Vector2>() : Vector2.zero;
-            Vector3 velocity = transform.TransformDirection(new Vector3(input.x, 0, input.y)) * (run.IsPressed() ? RunSpeed : WalkSpeed);
+            Vector3 velocity = transform.TransformDirection(new Vector3(input.x, 0, input.y)) * ((run.IsPressed() ? RunSpeed : WalkSpeed) * SpeedFactor);
             if (body.isGrounded && fall < 0) fall = -4f;
             if (body.isGrounded && locked && jump.WasPressedThisFrame()) fall = Mathf.Sqrt(-2f * Gravity * JumpHeight);
             fall += Gravity * Time.deltaTime;

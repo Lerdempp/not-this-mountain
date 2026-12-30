@@ -15,7 +15,7 @@
 
 Yapılacaklar (`PLAN.md`, Aşama 2):
 
-- [ ] Büyük sepet: kovadan büyük, el arabasından küçük bir kap (`ContainerDefinition`).
+- [x] Büyük sepet: kovadan büyük, el arabasından küçük bir kap (`ContainerDefinition`).
 - [ ] Fizikli el arabası: tutulup itilir, içine yük boşaltılır, satış noktasında satılır, devrilince yük saçılır ama kaybolmaz.
 - [ ] Yerden alınan ve bırakılan büyük taşlar: gerçek fizik objesi, satış noktasında satılır.
 

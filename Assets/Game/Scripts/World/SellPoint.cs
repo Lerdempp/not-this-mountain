@@ -6,7 +6,9 @@ namespace BDY
     public class SellPoint : MonoBehaviour
     {
         public static readonly Vector3 Position = new Vector3(5f, 0f, 61f);
-        public static readonly Vector3 BucketPosition = new Vector3(1.5f, 0f, 60f);
+
+        /// <summary>Kapların tezgâhın yanındaki yerleri (kova, sepet, ...).</summary>
+        public static Vector3 ParkPosition(int index) => new Vector3(1.5f - index * 1.8f, 0f, 60f);
 
         public void Init(GameConfig config)
         {
