@@ -4,18 +4,43 @@
 
 ## Kim ne üzerinde
 
-| Kişi | Aşama maddesi | Dal | Dokunduğu dosyalar |
+İş dağılımı 2026-12-30'da kararlaştırıldı. İkisi de Aşama 2'dir.
+
+| Kişi | İş | Dal | Ana dosyalar |
 | --- | --- | --- | --- |
-| Erdem | Aşama 2, 1. parça: taşıma ve satış (oynanıp onaylanacak) | `main` | `Scripts/Dig`, `Scripts/Economy`, `Scripts/World`, `Scripts/UI`, `Data` |
-| Kaan | Aşama 2: büyük sepet, el arabası, büyük taşlar (henüz başlanmadı) | henüz yok | belli olunca yazılacak |
+| Erdem | 1. parçayı oynayıp onaylama, sonra 2. parça: katalog ve geliştirmeler | `erdem/katalog` | `Scripts/UI`, `Data`, `Scripts/Data` |
+| Kaan | 3. parça: büyük sepet, el arabası, büyük taşlar (henüz başlanmadı) | `kaan/el-arabasi` | `Scripts/World` ve yeni dosyalar |
+
+## Kaan'ın işi (Claude'u için)
+
+Yapılacaklar (`PLAN.md`, Aşama 2):
+
+- [ ] Büyük sepet: kovadan büyük, el arabasından küçük bir kap (`ContainerDefinition`).
+- [ ] Fizikli el arabası: tutulup itilir, içine yük boşaltılır, satış noktasında satılır, devrilince yük saçılır ama kaybolmaz.
+- [ ] Yerden alınan ve bırakılan büyük taşlar: gerçek fizik objesi, satış noktasında satılır.
+
+Başlamadan önce:
+
+- `README.md`, `CLAUDE.md` ve `PLAN.md`'yi oku. Kısa planını kendi kullanıcına yaz, karar gereken bir şey varsa sor.
+- Taşıma ve satışın ilk parçası henüz oynanıp onaylanmadı; davranışı değişebilir.
+
+Bilmen gerekenler:
+
+- Her istek `Scripts/Dig/GameAuthority.cs`'ten geçer (kazma, koyma, alma, boşaltma, satış). Yeni istekleri de oraya ekle; uzaklık ve kapasite denetimi orada yapılır.
+- Yük `Scripts/Economy/Cargo.cs`'tir (kum ve kaya m³). Aletin yükü `E` ile yerdeki kovaya boşaltılır. El arabası için aynı sınıfı kullan.
+- Kova örneği: `GameAuthority` (durum ve `Settle`), `Scripts/World/BucketView.cs` (görüntü), `Scripts/World/SellPoint.cs` (satış noktası).
+- Kapasite ve fiyatlar ScriptableObject'te durur (`ContainerDefinition`, `MaterialDefinition`). Yeni varlıklar `Editor/ProjectSetup.cs`'te tanımlanır; menü: BDY/Projeyi kur.
+- Dolu tuşlar: E, Q, K, V, R, F1, 1-3, WASD, Shift, Boşluk.
+- Büyük sepeti ve el arabasını satın alma katalogla gelecek (Erdem'in işi). Şimdilik ikisi de satış noktasının yanında bedava dursun.
+- Testler `Assets/Game/Tests` içinde (Window > General > Test Runner, EditMode).
 
 ## Karşı tarafa notlar
 
 Biçim: `tarih, kimden → kime: not`
 
-- 2026-12-30, Erdem → arkadaş: Hoş geldin. Kurulum `README.md`'de. Kazma, kova ve satış istekleri `Scripts/Dig/GameAuthority.cs`'ten geçer; yeni istekleri de oraya ekle.
+- 2026-12-30, Erdem → Kaan: `GameAuthority.cs`, `Hud.cs`, `ProjectSetup.cs` ve `Data/Oyun.asset` ikimizin de dokunacağı dosyalar. Küçük parçalar hâlinde sık birleştirelim.
 - 2026-12-30, Kaan → Erdem: El arabası ve büyük taşlar bende. Katalog ve geliştirmeler sende.
 
 ## Birlikte karar verilecekler
 
-- El arabasından sonra yük nasıl taşınacak? (`PLAN.md`, Açık kararlar)
+- El arabasından sonra yük nasıl taşınacak? (`PLAN.md`, açık kararlar)
