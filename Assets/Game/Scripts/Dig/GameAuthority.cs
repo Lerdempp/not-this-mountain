@@ -387,11 +387,14 @@ namespace BDY
             float volume = tool.VolumePerHit(levels) * MasteryBoost(request.playerId, request.toolId, request.charge, slam);
             if (carries) volume = math.min(volume, (float)cargo.Free);
             float depth = math.pow(volume * 3f / (2f * math.PI), 1f / 3f) * 0.3f;
+            // Kuma vurulduysa alet yanındaki, üstündeki kayayı almaz; kayayı kazmak için kayaya vurulur.
+            float rockFactor = boulder == null && world.IsRock(hit + direction * (world.access.voxel * 0.5f))
+                ? tool.RockFactor(levels) : 0f;
             float rockShare = 1f;
             double removed = boulder != null
                 ? ChipBoulder(boulder, hit, volume * tool.RockFactor(levels))
                 : world.Dig(hit + direction * depth, direction, tool.shapeAxes, tool.shapeExponent,
-                    volume, tool.RockFactor(levels), out rockShare);
+                    volume, rockFactor, out rockShare);
             if (carries)
             {
                 float share = rockShare;

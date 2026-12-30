@@ -47,7 +47,7 @@ namespace BDY
         public float exponent;
         public float radius;       // arama yarıçapı (m)
         public float budget;       // kaldırılacak miktar (kum birimi)
-        public float rockCost;     // kayada birim başına maliyet
+        public float rockCost;     // kayada birim başına maliyet; 0: kayaya dokunmaz
 
         public const int Buckets = 64;
 
@@ -91,7 +91,7 @@ namespace BDY
             {
                 int i = VoxelAccess.Local(x, y, z);
                 byte f = h.fill[i];
-                if (f == 0) continue;
+                if (f == 0 || h.mat[i] == VoxelMaterial.Rock && brush.rockCost <= 0f) continue;
                 int bucket = brush.Bucket(voxels.Center(first + new int3(x, y, z)));
                 if (bucket < 0) continue;
                 histogram[n * Brush.Buckets + bucket] += h.mat[i] == VoxelMaterial.Rock ? f * brush.rockCost : f;
@@ -129,7 +129,7 @@ namespace BDY
             {
                 int i = VoxelAccess.Local(x, y, z);
                 int f = h.fill[i];
-                if (f == 0) continue;
+                if (f == 0 || h.mat[i] == VoxelMaterial.Rock && brush.rockCost <= 0f) continue;
                 int bucket = brush.Bucket(voxels.Center(first + new int3(x, y, z)));
                 if (bucket < 0 || bucket > cutBucket) continue;
                 int take = f;

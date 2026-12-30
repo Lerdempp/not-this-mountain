@@ -167,7 +167,7 @@ namespace BDY
 
         /// <summary>
         /// Fırçanın içinden, merkeze yakın olandan başlayarak tam olarak volume kadar (m³) kum kaldırır.
-        /// Kayada aynı miktar daha pahalıdır. Kaldırılan hacmi döndürür.
+        /// Kayada aynı miktar daha pahalıdır; rockFactor 0 ise kayaya dokunulmaz. Kaldırılan hacmi döndürür.
         /// </summary>
         public double Dig(float3 center, float3 forward, float3 axes, float exponent, float volume, float rockFactor, out float rockShare)
         {
@@ -188,7 +188,7 @@ namespace BDY
                 exponent = exponent,
                 radius = math.max(nominal * 1.5f, access.voxel * 2f),
                 budget = (float)(volume / UnitVolume),
-                rockCost = 1f / math.max(rockFactor, 0.01f),
+                rockCost = rockFactor > 0f ? 1f / math.max(rockFactor, 0.01f) : 0f,
             };
 
             float reach = brush.radius * math.cmax(axes) * (exponent > 2f ? 1.3f : 1f);
@@ -259,6 +259,20 @@ namespace BDY
             histogram.Dispose();
             list.Dispose();
             return total * UnitVolume;
+        }
+
+        /// <summary>Yüzeydeki bu nokta kaya mı? Çevresindeki 8 voxelin dolu olanlarından çoğuna bakılır.</summary>
+        public bool IsRock(float3 p)
+        {
+            int3 g = (int3)math.floor((p - access.origin) / access.voxel - 0.5f);
+            int rock = 0, other = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                access.ReadForMesh(g + new int3(i & 1, (i >> 1) & 1, (i >> 2) & 1), out byte fill, out byte mat);
+                if (mat == VoxelMaterial.Rock) rock += fill;
+                else other += fill;
+            }
+            return rock > other;
         }
 
         /// <summary>Bir noktadaki doluluk (0-1), hücreler arasında yumuşatılmış.</summary>

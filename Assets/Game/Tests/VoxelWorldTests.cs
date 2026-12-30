@@ -134,6 +134,25 @@ namespace BDY.Tests
         }
 
         [Test]
+        public void SandStrikeLeavesRockAlone()
+        {
+            world.hill.Rock(3, out var center, out var radius);
+            var under = center - new float3(0, radius.y, 0);
+            int before = RockVoxels(3);
+            // Oyundaki gibi: açıktaki kayaya yukarıdan ışın atılır.
+            world.hill.Rock(0, out var bare, out var size);
+            var down = new float3(0, -1, 0);
+            Assert.That(world.Raycast(bare + new float3(0, size.y + 4f, 0), down, 10f, out var hit), Is.True);
+            Assert.That(world.IsRock(hit + down * (Voxel * 0.5f)), Is.True);
+            Assert.That(world.IsRock(Surface(12f, 34f) - new float3(0, 0.3f, 0)), Is.False);
+            double removed = world.Dig(under, new float3(0, 1, 0), 1f, 2f, 6f, 0f, out float share);
+            Assert.That(removed, Is.GreaterThan(0.5), "yanındaki kum kazılmalı");
+            Assert.That(share, Is.Zero);
+            Assert.That(RockVoxels(3), Is.EqualTo(before), "kayadan bir şey eksilmemeli");
+            Assert.That(world.ConservationError(), Is.Zero);
+        }
+
+        [Test]
         public void PouringIsQuick()
         {
             var hollow = Surface(12f, 34f) - new float3(0, 2.5f, 0);

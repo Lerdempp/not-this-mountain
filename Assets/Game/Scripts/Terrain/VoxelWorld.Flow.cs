@@ -20,6 +20,7 @@ namespace BDY
         public const float StepSeconds = 1f / 60f;
         // Asılı kumun dökülmesi: sütun başına hız (m/sn) ve asılı kum çoksa hızlanma (1/sn).
         const float FallSpeed = 3f, FallGain = 2.5f;
+        const float ThinSheet = 0.5f;   // bundan ince asılı kum tabaka olarak düşer (m)
 
         /// <summary>Kumu hareket eden karolar (chunk'ın x,z'si).</summary>
         public readonly HashSet<int> active = new HashSet<int>();
@@ -177,7 +178,7 @@ namespace BDY
                 {
                     voxels = access, hill = hill, grid = grid, list = list.AsArray(),
                     surface = surface, run = run, container = container, results = results,
-                    seconds = seconds, speed = FallSpeed / access.voxel * 255f, gain = FallGain,
+                    seconds = seconds, speed = FallSpeed / access.voxel * 255f, gain = FallGain, thin = ThinSheet / access.voxel * 255f,
                     phase = phase, tick = tick++, drops = dropQueue.AsParallelWriter(),
                 }.Schedule(list.Length, 1).Complete();
                 for (int i = 0; i < list.Length; i++)

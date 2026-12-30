@@ -40,9 +40,10 @@ namespace BDY
     }
 
     /// <summary>
-    /// Voxellerden sütun durumunu çıkarır. Altı boş kalan kum blok hâlinde inmez: her adımda asılı kısmın
+    /// Voxellerden sütun durumunu çıkarır. Altı boş kalan kalın kum blok hâlinde inmez: her adımda asılı kısmın
     /// altından ve üstünden biraz kum kopup alttaki yığına dökülür. Sütunlar farklı hızda boşalır, asılı
-    /// tabaka tek parça kalmaz, ufalanır.
+    /// tabaka tek parça kalmaz, ufalanır. İnce kalan tabaka ise olduğu gibi aşağı kayar; yerinde
+    /// inceltilirse kalın tarafa doğru çekiliyormuş gibi görünür.
     /// </summary>
     [BurstCompile]
     public unsafe struct SandReadJob : IJobParallelFor
@@ -55,6 +56,7 @@ namespace BDY
         public float seconds;         // bu adımın canlandırdığı süre
         public float speed;           // dökülme hızı (birim/sn)
         public float gain;            // asılı kum çoksa hızlanma (1/sn)
+        public float thin;            // bundan az asılı kum tabaka olarak düşer (birim)
         public float phase;           // sütun hızlarını zamanla değiştirir
         public int tick;              // tanecik gösterilecek sütunları gezdirir
         [ReadOnly] public NativeArray<int> list;
@@ -172,6 +174,11 @@ namespace BDY
             }
 
             float jitter = 1f + 0.4f * noise.snoise(new float3(column.x * 0.3f, column.y * 0.3f, phase));
+            if (hanging <= thin)
+            {
+                DropSheet(column, bottom, p, last, hanging, (int)math.ceil(speed * seconds * math.max(jitter, 0.6f)), ref result, out top);
+                return true;
+            }
             int amount = math.min(hanging, (int)math.ceil((speed + gain * hanging) * seconds * math.max(jitter, 0.6f)));
             int fromTop = amount * 2 / 5;
 
@@ -216,6 +223,45 @@ namespace BDY
                 drops.Enqueue(new SandDrop { from = from, drop = math.max(from.y - landing, 0f), rubble = rubble });
             }
             return true;
+        }
+
+        /// <summary>
+        /// p'nin üstündeki asılı tabakayı distance birim aşağı taşır. Sütunda voxel içindeki yer
+        /// tutulmaz; tabakanın en alt voxeli üst kenarından dolu sayılır (tek voxelse alt kenarından,
+        /// yoksa aynı voxelde takılıp kalır).
+        /// </summary>
+        void DropSheet(int2 column, int bottom, int p, int last, int hanging, int distance,
+            ref SandRead result, out int top)
+        {
+            int low = p + 1;
+            while (low < last && Get(column, low) == 0) low++;
+            int from = low * 255 + (low == last ? 0 : 255 - Get(column, low));
+            int pileTop = (p - bottom) * 255 + Get(column, p) + bottom * 255;
+            int to = math.max(from - distance, pileTop);
+
+            for (int y = low; y <= last; y++)
+                if (Get(column, y) != 0) Set(column, y, 0, false, ref result);
+            for (int y = to / 255, left = hanging; left > 0; y++)
+            {
+                // Yığına değdiyse pileTop'tan itibaren dolar; havadaysa to'dan.
+                int room = math.min(255 - Get(column, y), (y + 1) * 255 - math.max(to, y * 255));
+                int add = math.min(room, left);
+                if (add <= 0) continue;
+                Set(column, y, Get(column, y) + add, true, ref result);
+                left -= add;
+            }
+
+            int highest = last;
+            while (highest > bottom && Get(column, highest) == 0) highest--;
+            top = highest * 255 + Get(column, highest);
+            result.falling = true;
+
+            if (to > pileTop && (column.x * 7 + column.y * 13 + tick) % 6 == 0)
+            {
+                float3 at = voxels.Center(new int3(column.x, to / 255, column.y));
+                float landing = voxels.origin.y + pileTop / 255f * voxels.voxel;
+                drops.Enqueue(new SandDrop { from = at, drop = math.max(at.y - landing, 0f) });
+            }
         }
 
         ChunkHeader Chunk(int2 column, int y, out int at)
