@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Unity.Collections;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace BDY
@@ -24,86 +25,43 @@ namespace BDY
 
         public int Index(int3 c) => c.x + size.x * (c.y + size.y * c.z);
         public int3 Coord(int i) => new int3(i % size.x, i / size.x % size.y, i / (size.x * size.y));
-        bool Inside(int3 c) => math.all(c >= 0) && math.all(c < size);
 
-        public long Units()
+        public long Units() => (long)Sum().w;
+
+        double4 Sum()
         {
-            long sum = 0;
-            for (int i = 0; i < fill.Length; i++) sum += fill[i];
-            return sum;
+            using var sum = new NativeReference<double4>(Allocator.TempJob);
+            new RockCentreJob { fill = fill, size = size, sum = sum }.Run();
+            return sum.Value;
         }
 
         /// <summary>Ağırlık merkezi.</summary>
         public float3 Centre()
         {
-            double x = 0, y = 0, z = 0, sum = 0;
-            for (int i = 0; i < fill.Length; i++)
-            {
-                byte f = fill[i];
-                if (f == 0) continue;
-                int3 c = Coord(i);
-                x += c.x * f;
-                y += c.y * f;
-                z += c.z * f;
-                sum += f;
-            }
-            return sum > 0 ? new float3((float)(x / sum), (float)(y / sum), (float)(z / sum)) + 0.5f : (float3)size * 0.5f;
+            var sum = Sum();
+            return sum.w > 0 ? (float3)(sum.xyz / sum.w) + 0.5f : (float3)size * 0.5f;
         }
 
         /// <summary>Noktaya en yakın voxellerden başlayarak budget kadar koparır; koparılanı döndürür.</summary>
         public long Chip(float3 point, long budget)
         {
-            var keys = new List<float>();
-            var cells = new List<int>();
-            for (int i = 0; i < fill.Length; i++)
-            {
-                if (fill[i] == 0) continue;
-                cells.Add(i);
-                keys.Add(math.distancesq((float3)Coord(i) + 0.5f, point));
-            }
-            var order = cells.ToArray();
-            Array.Sort(keys.ToArray(), order);
-            long taken = 0;
-            foreach (int i in order)
-            {
-                if (taken >= budget) break;
-                int take = (int)math.min(fill[i], budget - taken);
-                fill[i] = (byte)(fill[i] - take);
-                taken += take;
-            }
-            return taken;
+            using var taken = new NativeReference<long>(Allocator.TempJob);
+            new RockChipJob { fill = fill, size = size, point = point, budget = budget, taken = taken }.Run();
+            return taken.Value;
         }
 
         /// <summary>Birbirine yüzden bağlı parçalar.</summary>
         public List<List<int>> Parts()
         {
+            using var cells = new NativeList<int>(Allocator.TempJob);
+            using var ends = new NativeList<int>(Allocator.TempJob);
+            new RockPartsJob { fill = fill, size = size, cells = cells, ends = ends }.Run();
             var parts = new List<List<int>>();
-            var seen = new bool[fill.Length];
-            var stack = new Stack<int>();
-            for (int start = 0; start < fill.Length; start++)
+            int start = 0;
+            foreach (int end in ends)
             {
-                if (seen[start] || fill[start] == 0) continue;
-                var part = new List<int>();
-                seen[start] = true;
-                stack.Push(start);
-                while (stack.Count > 0)
-                {
-                    int i = stack.Pop();
-                    part.Add(i);
-                    int3 c = Coord(i);
-                    for (int axis = 0; axis < 3; axis++)
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        int3 n = c;
-                        n[axis] += side;
-                        if (!Inside(n)) continue;
-                        int k = Index(n);
-                        if (seen[k] || fill[k] == 0) continue;
-                        seen[k] = true;
-                        stack.Push(k);
-                    }
-                }
-                parts.Add(part);
+                parts.Add(new List<int>(cells.AsArray().GetSubArray(start, end - start).ToArray()));
+                start = end;
             }
             return parts;
         }

@@ -1,5 +1,6 @@
 {
   "name": "BDY.Tests",
+  "allowUnsafeCode": true,
   "references": ["BDY.Game", "Unity.Mathematics", "Unity.Collections", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": ["Editor"],
   "overrideReferences": true,

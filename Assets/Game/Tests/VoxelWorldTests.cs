@@ -80,6 +80,59 @@ namespace BDY.Tests
         }
 
         [Test]
+        public void CatchUpStepsConserveAndSettle()
+        {
+            for (int i = 0; i < 12; i++) Dig(new float3(12f, Top(12f, 34f), 34f), 4f);
+            int ticks = 0;
+            while (world.active.Count > 0 && ticks < 1000)
+            {
+                world.ScheduleSand(VoxelWorld.StepSeconds * VoxelWorld.MaxCatchUp, VoxelWorld.MaxCatchUp);
+                world.CompleteSand();
+                ticks++;
+            }
+            // Tek tek atılan adımlarla aynı sürede durulur: donma süresi atılan adımı sayar.
+            Assert.That(ticks, Is.LessThan(2000 / VoxelWorld.MaxCatchUp), "kum durulmalı");
+            Assert.That(world.ConservationError(), Is.Zero);
+            for (float x = 8f; x <= 14f; x += 0.5f)
+            {
+                float slope = math.abs(Top(x + 2f, 34f) - Top(x, 34f)) / 2f;
+                Assert.That(math.degrees(math.atan(slope)), Is.LessThan(38f), $"x {x}");
+            }
+        }
+
+        [Test]
+        public unsafe void SettledSandIsFullyShown()
+        {
+            // Küçük değişimler biriktirilip toplu gösterilir; kum durunca gösterilmemiş hiçbir şey kalmamalı.
+            var access = world.access;
+            var shown = new ulong[access.chunks.Length];
+            ulong Look(int ci)
+            {
+                var h = access.chunks[ci];
+                // Belleğe açılan ama içeriği değişmeyen chunk aynı görünür.
+                byte same = h.state == ChunkState.Solid ? (byte)255 : (byte)0;
+                ulong hash = 14695981039346656037UL;
+                for (int i = 0; i < VoxelAccess.Volume; i++) hash = (hash ^ (h.state == ChunkState.Stored ? h.fill[i] : same)) * 1099511628211UL;
+                return hash;
+            }
+            for (int i = 0; i < 8; i++) Dig(new float3(12f, Top(12f, 34f), 34f), 4f);
+            for (int ci = 0; ci < shown.Length; ci++) shown[ci] = Look(ci);
+            world.dirty.Clear();
+            for (int ticks = 0; world.active.Count > 0 && ticks < 2000; ticks++)
+            {
+                world.TickSand();
+                foreach (int ci in world.flowDirty) shown[ci] = Look(ci);
+                foreach (int ci in world.dirty) shown[ci] = Look(ci);
+                world.flowDirty.Clear();
+                world.dirty.Clear();
+            }
+            world.TickSand();
+            foreach (int ci in world.flowDirty) shown[ci] = Look(ci);
+            Assert.That(world.active.Count, Is.Zero, "kum durulmalı");
+            for (int ci = 0; ci < shown.Length; ci++) Assert.That(Look(ci), Is.EqualTo(shown[ci]), $"chunk {ci} eski görünüyor");
+        }
+
+        [Test]
         public void HugeDigSettlesWithoutFloatingSand()
         {
             for (int i = 0; i < 4; i++) Dig(Surface(8f, 36f) - new float3(0, i * 3f, 0), 500f);

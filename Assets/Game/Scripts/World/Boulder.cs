@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Unity.Collections;
+using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -105,22 +106,11 @@ namespace BDY
         {
             var vertices = mesh.vertices;
             var points = new HashSet<Vector3>();
-            for (int d = 0; d < HullDirections; d++)
+            using (var native = new NativeArray<Vector3>(vertices, Allocator.TempJob))
+            using (var tips = new NativeArray<int>(HullDirections, Allocator.TempJob))
             {
-                float y = 1f - 2f * (d + 0.5f) / HullDirections;
-                float r = Mathf.Sqrt(1f - y * y), a = d * 2.39996f;
-                var direction = new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
-                float best = float.MinValue;
-                var tip = Vector3.zero;
-                foreach (var v in vertices)
-                {
-                    float along = Vector3.Dot(v, direction);
-                    if (along <= best) continue;
-                    best = along;
-                    tip = v;
-                }
-                points.Add(tip);
-                planes[d] = new float4(direction.x, direction.y, direction.z, best);
+                new RockHullJob { vertices = native.Reinterpret<float3>(), planes = planes, tips = tips }.Run();
+                foreach (int tip in tips) points.Add(tip < 0 ? Vector3.zero : vertices[tip]);
             }
             var corners = new List<Vector3>(points);
             var triangles = new List<int>();

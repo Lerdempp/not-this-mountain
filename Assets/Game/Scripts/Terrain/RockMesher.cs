@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using Unity.Jobs;
@@ -23,6 +22,7 @@ namespace BDY
                 chunks = chunks, dims = dims, voxel = voxel, origin = -pivot - new float3(0, Size * voxel, 0),
             };
 
+            var from = (byte*)grid.fill.GetUnsafeReadOnlyPtr();
             for (int ci = 0; ci < chunks.Length; ci++)
             {
                 int3 first = access.ChunkCoord(ci) * Size - new int3(0, Size, 0);
@@ -38,15 +38,14 @@ namespace BDY
                 int3 to = math.min(grid.size - first, Size);
                 for (int y = 0; y < to.y; y++)
                 for (int z = 0; z < to.z; z++)
-                for (int x = 0; x < to.x; x++)
-                    h.fill[VoxelAccess.Local(x, y, z)] = grid.fill[grid.Index(first + new int3(x, y, z))];
+                    UnsafeUtility.MemCpy(h.fill + VoxelAccess.Local(0, y, z), from + grid.Index(first + new int3(0, y, z)), to.x);
                 chunks[ci] = h;
             }
 
             var vertices = new NativeList<TerrainVertex>(Allocator.TempJob);
             var indices = new NativeList<int>(Allocator.TempJob);
             var allVertices = new NativeList<TerrainVertex>(Allocator.TempJob);
-            var allIndices = new List<int>();
+            var allIndices = new NativeList<int>(Allocator.TempJob);
             for (int ci = 0; ci < chunks.Length; ci++)
             {
                 if (chunks[ci].state != ChunkState.Stored) continue;
@@ -62,8 +61,10 @@ namespace BDY
                 new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.Float32, 3),
                 new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4));
             mesh.SetVertexBufferData(allVertices.AsArray(), 0, 0, allVertices.Length);
-            mesh.indexFormat = IndexFormat.UInt32;
-            mesh.SetTriangles(allIndices, 0);
+            mesh.SetIndexBufferParams(allIndices.Length, IndexFormat.UInt32);
+            mesh.SetIndexBufferData(allIndices.AsArray(), 0, 0, allIndices.Length);
+            mesh.subMeshCount = 1;
+            mesh.SetSubMesh(0, new SubMeshDescriptor(0, allIndices.Length));
             mesh.RecalculateBounds();
 
             foreach (var h in chunks)
@@ -76,6 +77,7 @@ namespace BDY
             vertices.Dispose();
             indices.Dispose();
             allVertices.Dispose();
+            allIndices.Dispose();
             return mesh;
         }
     }

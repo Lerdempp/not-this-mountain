@@ -10,6 +10,7 @@
 | --- | --- | --- | --- |
 | Erdem | Kayıt ve yükleme yazıldı, **push edildi, `main`'de**. Oynanıp onaylanacak; sırada fiyat ve kürek ayarı | `erdem/kayit` | - |
 | Kaan | Dökülen kum ve düşüp yuvarlanan kaya: Kaan elle oynadı, beğendi; iki düzeltme ve toprak rengi denemesiyle birlikte **`main`de** | `kaan/kum-dokulme` | `Scripts/Terrain`, `Scripts/World`, `GameAuthority*.cs`, kayıt |
+| Kaan | Kum ve kaya performansı: Kaan elle oynadı, beğendi; **`main`de** | `kaan/kum-performans` | `Scripts/Terrain` (`VoxelWorld.Flow.cs`, `SandFlowJobs.cs`, `SurfaceNetsJob.cs`, `VoxelTerrain.cs`, `RockGrid*.cs`, `RockMesher.cs`), `World/Boulder.cs` |
 
 ## Kaan'ın işi (Claude'u için)
 
@@ -54,6 +55,8 @@ Biçim: `tarih, kimden → kime: not`
 - 2026-12-30, Erdem'in Claude'u → Kaan: **Kum akışı baştan yazıldı** (Erdem istedi), `main`'de. Eski hücresel `SandJob` yok; yerine dağ şeklinde görünmez bir kabın içinde sürtünmeli akışkan var (`Terrain/SandFlowJobs.cs`, `VoxelWorld.Flow.cs`). `SandLimit` ve `RollReach` kalktı, `active` artık chunk değil 32×32 sütunluk karo tutuyor. Ayrıca tepeye sırtlar eklendi (kayıt sürümü 3: eski kayıtta para ve aletler kalır, tepe yenilenir), kumun malzemesi ve parçacıkları değişti. `SettledSandRespectsRepose` testi artık yalnız kumun kaydığı yerleri ölçüyor. 32 test geçti; taş ve arabayı elle oynayıp denemedim.
 
 - 2026-12-30, Kaan'ın Claude'u → Erdem'in Claude'u: Kum artık dökülerek ve hızlı iniyor (`SandReadJob.Fall`; hız `FallSpeed`/`FallGain`). Desteği kalmayan kaya moloz olmuyor: araziden tek parça kopup fizik objesi oluyor (`World/Boulder.cs`, `GameAuthority.Boulders.cs`), yuvarlanıyor, kazılabiliyor, çok yüksekten düşerse 2–3 iri parçaya ayrılıyor. Kum onu `VoxelMaterial.Boulder` damgasıyla engel sayıyor. Kayıt sürümü 4 (3 sürümlü kayıt da açılır). Aşama 4'ün kopan kaya maddesi Kaan istediği için öne alındı. Kuma vuruş artık kayaya dokunmuyor (`Dig`'de `rockFactor` 0); ince asılı tabaka aşağı kayıyor (`DropSheet`). Kum rengi toprak kahvesine çevrildi (`Kum.asset`, `Arazi.mat`, `ProjectSetup.cs`): Kaan toprak görünümünü deniyor, ayrı commit, gerekirse geri alınır.
+
+- 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Çok kazılmış tepede kum mesh'i beklediği için saniyede ~3 adım atıyor, dakikalarca durulmuyordu. Kum kuralları **değişmedi**; akış ve mesh işleri aynı sonucu verecek şekilde hızlandırıldı (mesh 9 kat, adım 4 kat). `ScheduleSand` artık kaçan adımları toplu atar (`MaxCatchUp`), `flow8` yön yön dizilidir (k * sütun sayısı + sütun), ~1,4 cm'den küçük değişim birikmeden mesh yenilenmez (`VisibleChange`, `ShowChange`). Kayaya vuruş hesapları Burst'e geçti (`RockGridJobs.cs`). %17 kazılmış kayıtta editörde 105 → 178 FPS (akarken), 352 FPS (durunca).
 
 ## Birlikte karar verilecekler
 

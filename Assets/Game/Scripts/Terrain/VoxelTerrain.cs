@@ -125,7 +125,8 @@ namespace BDY
             double meshMs = watch.Elapsed.TotalMilliseconds;
             if (staged.Count > 0 && (World.dirty.Count == 0 || ++stagedFrames >= MaxStagedFrames)) Show(false);
 
-            World.CompleteSand();
+            // Süren kum adımı beklenmez; kazma gibi voxel yazan istekler gerekirse kendisi bitirir.
+            if (World.SandHandle.IsCompleted) World.CompleteSand();
             if (World.flow.Count > 0)
             {
                 FlowTicked?.Invoke(World.flow);
@@ -154,14 +155,14 @@ namespace BDY
                 idle = false;
             }
 
-            // Karede en fazla bir adım: yavaş karede kum işi ikiye katlanmasın.
             sinceSand += Time.deltaTime;
             sandClock = Mathf.Min(sandClock + Time.deltaTime, SandStep);
-            if (sandClock >= SandStep && idle)
+            if (sandClock >= SandStep && idle && !World.SandRunning)
             {
                 sandClock = 0;
                 // Dökülme hızı kare hızına bağlı olmasın: geçen süre verilir.
-                World.ScheduleSand(Mathf.Min(sinceSand, 0.1f));
+                // Mesh beklenirken geçen adımlar da atılır; yoksa kum ağır çekimde akar ve çok geç durulur.
+                World.ScheduleSand(Mathf.Min(sinceSand, 0.1f), Mathf.RoundToInt(sinceSand / SandStep));
                 sinceSand = 0;
                 if (World.drops.Count > 0)
                 {

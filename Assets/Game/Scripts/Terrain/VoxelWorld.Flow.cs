@@ -16,7 +16,10 @@ namespace BDY
         // Son kazıdan 4 sn sonra akış yavaşlamaya başlar, 15. sn.de kum donar: kalan kayma adım başına
         // milimetre altıdır, görülmez ama yüzlerce sütunu boş yere uyanık tutar.
         const int CalmAfter = 240, StillAfter = 900;
-        const int Headroom = 24;                // bir adımda yüzeyin değişebileceğinden bol pay (voxel)
+        const int Headroom = 24;                // bir seferde yüzeyin değişebileceğinden bol pay (voxel)
+        /// <summary>Bir seferde en çok bu kadar adım atılır; yüzey en çok adım başına 4 voxel değişir (Headroom).</summary>
+        public const int MaxCatchUp = 6;
+        const int VisibleChange = 24;           // görüntü, sütun bu kadar (1/255 voxel) değişmeden yenilenmez
         public const float StepSeconds = 1f / 60f;
         // Asılı kumun dökülmesi: sütun başına hız (m/sn) ve asılı kum çoksa hızlanma (1/sn).
         const float FallSpeed = 3f, FallGain = 2.5f;
@@ -37,6 +40,7 @@ namespace BDY
         NativeArray<byte> working;
         bool[] stale;                            // voxelleri değişti, sütunlar yeniden okunacak
         int calmClock;                           // son uyandırmadan beri atılan adım
+        PendingChange[] unseen;                  // olmuş ama görüntüye henüz işlenmemiş değişimler
         readonly HashSet<int> step = new HashSet<int>(), lastStep = new HashSet<int>();
 
         // Arka planda süren kum adımı.
@@ -62,6 +66,8 @@ namespace BDY
             working = new NativeArray<byte>(grid.tiles.x * grid.tiles.y, Allocator.Persistent);
             dropQueue = new NativeQueue<SandDrop>(Allocator.Persistent);
             stale = new bool[working.Length];
+            unseen = new PendingChange[working.Length];
+            for (int t = 0; t < unseen.Length; t++) unseen[t] = PendingChange.None;
             for (int t = 0; t < stale.Length; t++) stale[t] = true;
         }
 
@@ -88,11 +94,18 @@ namespace BDY
             CompleteSand();
         }
 
-        /// <summary>Uyanık karolar ve komşuları için bir kum adımını arka planda başlatır.</summary>
-        public void ScheduleSand(float seconds = StepSeconds)
+        /// <summary>
+        /// Uyanık karolar ve komşuları için steps kum adımını arka planda başlatır. Voxeller bir kez, en
+        /// sonda yazılır; geride kalan kum böyle ucuza yetişir.
+        /// </summary>
+        public void ScheduleSand(float seconds = StepSeconds, int steps = 1)
         {
             if (sandRunning) return;
-            if (calmClock >= StillAfter) active.Clear();
+            if (calmClock >= StillAfter)
+            {
+                foreach (int t in active) ShowChange(t);
+                active.Clear();
+            }
             if (active.Count == 0) return;
 
             step.Clear();
@@ -109,8 +122,9 @@ namespace BDY
                 if (step.Contains(t)) continue;
                 working[t] = 0;
                 int2 first = grid.First(t);
+                for (int k = 0; k < 8; k++)
                 for (int z = 0; z < SandGrid.Tile; z++)
-                    flow8.GetSubArray(grid.Index(first + new int2(0, z)) * 8, SandGrid.Tile * 8).AsSpan().Clear();
+                    flow8.GetSubArray(k * surface.Length + grid.Index(first + new int2(0, z)), SandGrid.Tile).AsSpan().Clear();
             }
             lastStep.Clear();
             lastStep.UnionWith(step);
@@ -119,19 +133,21 @@ namespace BDY
             drops.Clear();
             ReadStale(seconds);
 
-            var list = new NativeArray<int>(step.Count, Allocator.TempJob);
+            var list = new NativeArray<int>(step.Count, Allocator.Persistent);
             int n = 0;
-            foreach (int t in step)
-            {
-                list[n++] = t;
-                MaterializeAround(t);
-            }
+            foreach (int t in step) list[n++] = t;
+            var range = new NativeArray<int2>(list.Length, Allocator.TempJob);
+            new SandRangeJob { grid = grid, list = list, surface = surface, range = range }.Schedule(list.Length, 4).Complete();
+            for (n = 0; n < list.Length; n++) MaterializeAround(list[n], range[n].x, range[n].y);
+            range.Dispose();
             Flush();
             sandList = list;
-            sandChanges = new NativeArray<SandChange>(list.Length, Allocator.TempJob);
+            sandChanges = new NativeArray<SandChange>(list.Length, Allocator.Persistent);
 
             float gain = math.square(WaveSpeed * SubstepTime / access.voxel);
-            float calm = math.saturate((calmClock++ - CalmAfter) / (float)(StillAfter - CalmAfter));
+            float calm = math.saturate((calmClock - CalmAfter) / (float)(StillAfter - CalmAfter));
+            steps = math.clamp(steps, 1, MaxCatchUp);
+            calmClock += steps;
             var flowJob = new SandFlowJob
             {
                 grid = grid, list = list, working = working, surface = surface, run = run, flow = flow8,
@@ -139,7 +155,7 @@ namespace BDY
                 resting = repose * 255f, moving = repose * math.lerp(0.82f, 1f, calm) * 255f,
             };
             JobHandle handle = default;
-            for (int s = 0; s < Substeps; s++)
+            for (int s = 0; s < Substeps * steps; s++)
             {
                 handle = flowJob.Schedule(list.Length, 1, handle);
                 handle = new SandGateJob { grid = grid, list = list, surface = surface, container = container, flow = flow8, accept = accept }.Schedule(list.Length, 1, handle);
@@ -185,7 +201,11 @@ namespace BDY
                 {
                     int t = list[i];
                     var result = results[i];
-                    if (result.high >= 0) MarkChanged(t, result.low, result.high, result.border);
+                    if (result.high >= 0)
+                    {
+                        MarkModified(t, result.low, result.high);
+                        MarkChanged(t, result.low - GapReach, result.high + GapReach, result.border);
+                    }
                     stale[t] = result.falling;   // dökülen karo her adımda yeniden okunur
                     if (result.falling)
                     {
@@ -202,19 +222,9 @@ namespace BDY
         }
 
         /// <summary>Kum akabileceği chunk'lar adımdan önce yazılabilir olur.</summary>
-        void MaterializeAround(int t)
+        void MaterializeAround(int t, int low, int high)
         {
-            int2 first = grid.First(t), c = grid.TileCoord(t);
-            int low = int.MaxValue, high = 0;
-            for (int z = 0; z < SandGrid.Tile; z++)
-            {
-                int i = grid.Index(first + new int2(0, z));
-                for (int x = 0; x < SandGrid.Tile; x++, i++)
-                {
-                    low = math.min(low, surface[i]);
-                    high = math.max(high, surface[i]);
-                }
-            }
+            int2 c = grid.TileCoord(t);
             int from = math.max(low / 255 - Headroom, 0) / VoxelAccess.Size;
             int to = math.min((high / 255 + Headroom) / VoxelAccess.Size, access.dims.y - 1);
             for (int y = from; y <= to; y++)
@@ -241,9 +251,16 @@ namespace BDY
             for (int n = 0; n < sandList.Length; n++)
             {
                 var change = sandChanges[n];
-                if (change.high < 0) continue;
-                active.Add(sandList[n]);
-                MarkChanged(sandList[n], change.low, change.high, change.border);
+                int t = sandList[n];
+                if (change.high < 0)
+                {
+                    ShowChange(t);   // duran karonun birikmiş küçük değişimi de görünsün
+                    continue;
+                }
+                active.Add(t);
+                MarkModified(t, change.low, change.high);
+                unseen[t].Add(change);
+                if (unseen[t].largest >= VisibleChange) ShowChange(t);
                 if (change.moved > 0) flow.Add(new float4(change.at, change.moved));
             }
             active.UnionWith(falling);
@@ -253,13 +270,31 @@ namespace BDY
             CollapseRocks();
         }
 
-        /// <summary>Değişen chunk'ların mesh'i yenilenir ve kayda yazılır.</summary>
+        void ShowChange(int t)
+        {
+            var change = unseen[t];
+            if (change.high < 0) return;
+            unseen[t] = PendingChange.None;
+            MarkChanged(t, change.low - MeshReach, change.high + MeshReach, change.border);
+        }
+
+        /// <summary>Voxelleri değişen chunk'lar kayda yazılır.</summary>
+        void MarkModified(int t, int low, int high)
+        {
+            int2 c = grid.TileCoord(t);
+            for (int y = low / VoxelAccess.Size; y <= high / VoxelAccess.Size; y++)
+                modified.Add(access.ChunkIndex(new int3(c.x, y, c.y)));
+        }
+
+        // Bir voxelin görüntüyü etkilediği uzaklık: yumuşatma ve eğim; dökülürken ayrıca boşluk doldurma.
+        const int MeshReach = 3, GapReach = 6;
+
+        /// <summary>Değişen chunk'ların mesh'i yenilenir (low ve high etki payını içerir).</summary>
         void MarkChanged(int t, int low, int high, int border)
         {
             int2 c = grid.TileCoord(t);
-            // Görüntüdeki boşluk doldurma birkaç voxel öteden etkilenir.
-            int from = math.max(low - 6, 0) / VoxelAccess.Size;
-            int to = math.min((high + 6) / VoxelAccess.Size, access.dims.y - 1);
+            int from = math.max(low, 0) / VoxelAccess.Size;
+            int to = math.min(high / VoxelAccess.Size, access.dims.y - 1);
             for (int dz = -1; dz <= 1; dz++)
             for (int dx = -1; dx <= 1; dx++)
             {
@@ -272,7 +307,6 @@ namespace BDY
                     int ci = access.ChunkIndex(new int3(n.x, y, n.y));
                     if (chunks[ci].state != ChunkState.Stored) continue;
                     flowDirty.Add(ci);
-                    modified.Add(ci);
                 }
             }
         }

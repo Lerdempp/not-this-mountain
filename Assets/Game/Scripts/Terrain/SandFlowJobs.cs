@@ -310,9 +310,66 @@ namespace BDY
     }
 
 
-    /// <summary>Her sütundan 8 komşusuna gidecek miktar (hızıyla birlikte).</summary>
+    /// <summary>
+    /// Bir karonun k yönündeki komşularını düz satır parçaları hâlinde gezer: parçanın bütün komşuları
+    /// aynı karodadır. Böylece iç döngüde sınır denetimi kalmaz ve Burst onu vektörleştirir.
+    /// </summary>
+    public struct FlowSpans
+    {
+        readonly SandGrid grid;
+        readonly int2 first, offset;
+        int z, part;
+        /// <summary>Parçanın ilk sütunu, komşusu, uzunluğu, karodaki x'i ve komşunun karosu.</summary>
+        public int column, other, count, x, tile;
+
+        public FlowSpans(SandGrid grid, int2 first, int k)
+        {
+            this.grid = grid;
+            this.first = first;
+            offset = SandGrid.Offset(k);
+            z = 0;
+            part = -1;
+            column = other = count = x = tile = 0;
+        }
+
+        /// <summary>Sıradaki parça; dünya dışında kalan komşular atlanır.</summary>
+        public bool Next()
+        {
+            while (z < SandGrid.Tile)
+            {
+                part++;
+                if (part == 2 || part == 1 && offset.x == 0) { part = -1; z++; continue; }
+                // Önce komşusu bu sütunluktaki karoda olanlar, sonra yandaki karoya bakan tek sütun.
+                if (part == 0)
+                {
+                    x = math.max(-offset.x, 0);
+                    count = SandGrid.Tile - math.abs(offset.x);
+                }
+                else
+                {
+                    x = offset.x > 0 ? SandGrid.Tile - 1 : 0;
+                    count = 1;
+                }
+                int2 c = first + new int2(x, z), o = c + offset;
+                if (math.any(o < 0) || math.any(o >= grid.Size)) continue;
+                column = grid.Index(c);
+                other = grid.Index(o);
+                tile = o.x / SandGrid.Tile + grid.tiles.x * (o.y / SandGrid.Tile);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Parçanın karo içindeki ilk sırası.</summary>
+        public int Local => x + SandGrid.Tile * z;
+    }
+
+    /// <summary>
+    /// Her sütundan 8 komşusuna gidecek miktar (hızıyla birlikte). Akış yön yön ayrı durur:
+    /// k yönü, k * sütun sayısından başlar.
+    /// </summary>
     [BurstCompile]
-    public struct SandFlowJob : IJobParallelFor
+    public unsafe struct SandFlowJob : IJobParallelFor
     {
         public SandGrid grid;
         [ReadOnly] public NativeArray<int> list;
@@ -323,39 +380,56 @@ namespace BDY
 
         public void Execute(int n)
         {
-            int2 first = grid.First(list[n]), size = grid.Size;
-            for (int z = 0; z < SandGrid.Tile; z++)
-            for (int x = 0; x < SandGrid.Tile; x++)
+            int2 first = grid.First(list[n]);
+            var total = stackalloc float[SandGrid.Columns];
+            UnsafeUtility.MemClear(total, SandGrid.Columns * sizeof(float));
+            int* height = (int*)surface.GetUnsafeReadOnlyPtr(), sand = (int*)run.GetUnsafeReadOnlyPtr();
+            float* all = (float*)flow.GetUnsafePtr();
+            for (int k = 0; k < 8; k++)
             {
-                var c = first + new int2(x, z);
-                int i = grid.Index(c);
-                int h = surface[i];
-                float total = 0;
-                for (int k = 0; k < 8; k++)
+                float* q = all + (long)k * surface.Length;
+                float dist = (k & 1) == 0 ? 1f : 1.41421f;
+                var spans = new FlowSpans(grid, first, k);
+                while (spans.Next())
                 {
-                    int2 other = c + SandGrid.Offset(k);
-                    float q = 0;
-                    if (run[i] > 0 && math.all(other >= 0) && math.all(other < size)
-                        && working[other.x / SandGrid.Tile + grid.tiles.x * (other.y / SandGrid.Tile)] != 0)
-                    {
-                        float dist = (k & 1) == 0 ? 1f : 1.41421f;
-                        float before = flow[i * 8 + k];
-                        // Duran kum daha dik durur; akmaya başlayınca biraz daha yatığa kadar gider.
-                        float drop = h - surface[grid.Index(other)] - (before >= 1f ? moving : resting) * dist;
-                        q = math.clamp(before * damping + gain * drop / dist, 0, limit);
-                    }
-                    flow[i * 8 + k] = q;
-                    total += q;
+                    if (working[spans.tile] == 0) UnsafeUtility.MemClear(q + spans.column, spans.count * sizeof(float));
+                    else Push(height + spans.column, height + spans.other, sand + spans.column, q + spans.column, total + spans.Local, spans.count, dist);
                 }
-                if (total <= run[i] || total <= 0) continue;
-                for (int k = 0; k < 8; k++) flow[i * 8 + k] *= run[i] / total;
             }
+            for (int k = 0; k < 8; k++)
+            for (int z = 0; z < SandGrid.Tile; z++)
+            {
+                int row = grid.Index(first + new int2(0, z));
+                Share(sand + row, total + z * SandGrid.Tile, all + (long)k * surface.Length + row);
+            }
+        }
+
+        void Push([NoAlias] int* height, [NoAlias] int* other, [NoAlias] int* sand, [NoAlias] float* flow, [NoAlias] float* total, int count, float dist)
+        {
+            float still = resting * dist, going = moving * dist;
+            for (int i = 0; i < count; i++)
+            {
+                float before = flow[i];
+                // Duran kum daha dik durur; akmaya başlayınca biraz daha yatığa kadar gider.
+                float drop = height[i] - other[i] - math.select(still, going, before >= 1f);
+                float q = math.clamp(before * damping + gain * drop / dist, 0, limit);
+                q = math.select(0f, q, sand[i] > 0);
+                flow[i] = q;
+                total[i] += q;
+            }
+        }
+
+        /// <summary>Sütun, içindeki kumdan fazlasını veremez.</summary>
+        static void Share([NoAlias] int* sand, [NoAlias] float* total, [NoAlias] float* flow)
+        {
+            for (int i = 0; i < SandGrid.Tile; i++)
+                flow[i] *= math.select(1f, sand[i] / total[i], total[i] > sand[i] & total[i] > 0f);
         }
     }
 
     /// <summary>Kabın içinde kalan boşluk kadar giriş kabul edilir.</summary>
     [BurstCompile]
-    public struct SandGateJob : IJobParallelFor
+    public unsafe struct SandGateJob : IJobParallelFor
     {
         public SandGrid grid;
         [ReadOnly] public NativeArray<int> list;
@@ -365,26 +439,41 @@ namespace BDY
 
         public void Execute(int n)
         {
-            int2 first = grid.First(list[n]), size = grid.Size;
-            for (int z = 0; z < SandGrid.Tile; z++)
-            for (int x = 0; x < SandGrid.Tile; x++)
+            int2 first = grid.First(list[n]);
+            var incoming = stackalloc float[SandGrid.Columns];
+            UnsafeUtility.MemClear(incoming, SandGrid.Columns * sizeof(float));
+            float* all = (float*)flow.GetUnsafeReadOnlyPtr();
+            for (int k = 0; k < 8; k++)
             {
-                var c = first + new int2(x, z);
-                int i = grid.Index(c);
-                float incoming = 0;
-                for (int k = 0; k < 8; k++)
-                {
-                    int2 other = c + SandGrid.Offset(k);
-                    if (math.all(other >= 0) && math.all(other < size)) incoming += flow[grid.Index(other) * 8 + (k + 4) % 8];
-                }
+                float* back = all + (long)((k + 4) % 8) * surface.Length;
+                var spans = new FlowSpans(grid, first, k);
+                while (spans.Next()) Add(back + spans.other, incoming + spans.Local, spans.count);
+            }
+            for (int z = 0; z < SandGrid.Tile; z++)
+            {
+                int row = grid.Index(first + new int2(0, z));
+                Open((int*)container.GetUnsafeReadOnlyPtr() + row, (int*)surface.GetUnsafeReadOnlyPtr() + row,
+                    incoming + z * SandGrid.Tile, (float*)accept.GetUnsafePtr() + row);
+            }
+        }
+
+        static void Add([NoAlias] float* from, [NoAlias] float* to, int count)
+        {
+            for (int i = 0; i < count; i++) to[i] += from[i];
+        }
+
+        static void Open([NoAlias] int* container, [NoAlias] int* surface, [NoAlias] float* incoming, [NoAlias] float* accept)
+        {
+            for (int i = 0; i < SandGrid.Tile; i++)
+            {
                 float room = math.max(0, container[i] - surface[i]);
-                accept[i] = incoming > room ? room / incoming : 1f;
+                accept[i] = math.select(1f, room / incoming[i], incoming[i] > room);
             }
         }
     }
 
     [BurstCompile]
-    public struct SandLimitJob : IJobParallelFor
+    public unsafe struct SandLimitJob : IJobParallelFor
     {
         public SandGrid grid;
         [ReadOnly] public NativeArray<int> list;
@@ -393,24 +482,25 @@ namespace BDY
 
         public void Execute(int n)
         {
-            int2 first = grid.First(list[n]), size = grid.Size;
-            for (int z = 0; z < SandGrid.Tile; z++)
-            for (int x = 0; x < SandGrid.Tile; x++)
+            int2 first = grid.First(list[n]);
+            float* open = (float*)accept.GetUnsafeReadOnlyPtr(), all = (float*)flow.GetUnsafePtr();
+            for (int k = 0; k < 8; k++)
             {
-                var c = first + new int2(x, z);
-                int i = grid.Index(c);
-                for (int k = 0; k < 8; k++)
-                {
-                    int2 other = c + SandGrid.Offset(k);
-                    if (math.all(other >= 0) && math.all(other < size)) flow[i * 8 + k] *= accept[grid.Index(other)];
-                }
+                float* q = all + (long)k * accept.Length;
+                var spans = new FlowSpans(grid, first, k);
+                while (spans.Next()) Scale(open + spans.other, q + spans.column, spans.count);
             }
+        }
+
+        static void Scale([NoAlias] float* by, [NoAlias] float* flow, int count)
+        {
+            for (int i = 0; i < count; i++) flow[i] *= by[i];
         }
     }
 
     /// <summary>Akışı yüksekliklere işler. Giden ve gelen aynı sayıdan yuvarlandığı için kum korunur.</summary>
     [BurstCompile]
-    public struct SandApplyJob : IJobParallelFor
+    public unsafe struct SandApplyJob : IJobParallelFor
     {
         public SandGrid grid;
         [ReadOnly] public NativeArray<int> list;
@@ -419,24 +509,62 @@ namespace BDY
 
         public void Execute(int n)
         {
-            int2 first = grid.First(list[n]), size = grid.Size;
-            for (int z = 0; z < SandGrid.Tile; z++)
-            for (int x = 0; x < SandGrid.Tile; x++)
+            int2 first = grid.First(list[n]);
+            var change = stackalloc int[SandGrid.Columns];
+            UnsafeUtility.MemClear(change, SandGrid.Columns * sizeof(int));
+            float* all = (float*)flow.GetUnsafeReadOnlyPtr();
+            for (int k = 0; k < 8; k++)
             {
-                var c = first + new int2(x, z);
-                int i = grid.Index(c);
-                int change = 0;
-                for (int k = 0; k < 8; k++)
-                {
-                    int2 other = c + SandGrid.Offset(k);
-                    if (math.any(other < 0) || math.any(other >= size)) continue;
-                    change += (int)flow[grid.Index(other) * 8 + (k + 4) % 8] - (int)flow[i * 8 + k];
-                }
-                if (change == 0) continue;
-                surface[i] += change;
-                run[i] = math.max(0, run[i] + change);
-                delta[i] += change;
+                float* outgoing = all + (long)k * surface.Length, back = all + (long)((k + 4) % 8) * surface.Length;
+                var spans = new FlowSpans(grid, first, k);
+                while (spans.Next()) Exchange(back + spans.other, outgoing + spans.column, change + spans.Local, spans.count);
             }
+            for (int z = 0; z < SandGrid.Tile; z++)
+            {
+                int row = grid.Index(first + new int2(0, z));
+                Settle(change + z * SandGrid.Tile, (int*)surface.GetUnsafePtr() + row, (int*)run.GetUnsafePtr() + row, (int*)delta.GetUnsafePtr() + row);
+            }
+        }
+
+        static void Exchange([NoAlias] float* incoming, [NoAlias] float* outgoing, [NoAlias] int* change, int count)
+        {
+            for (int i = 0; i < count; i++) change[i] += (int)incoming[i] - (int)outgoing[i];
+        }
+
+        static void Settle([NoAlias] int* change, [NoAlias] int* surface, [NoAlias] int* run, [NoAlias] int* delta)
+        {
+            for (int i = 0; i < SandGrid.Tile; i++)
+            {
+                surface[i] += change[i];
+                run[i] = math.max(0, run[i] + change[i]);
+                delta[i] += change[i];
+            }
+        }
+    }
+
+    /// <summary>Karodaki en alçak ve en yüksek yüzey (birim).</summary>
+    [BurstCompile]
+    public struct SandRangeJob : IJobParallelFor
+    {
+        public SandGrid grid;
+        [ReadOnly] public NativeArray<int> list;
+        [ReadOnly] public NativeArray<int> surface;
+        public NativeArray<int2> range;
+
+        public void Execute(int n)
+        {
+            int2 first = grid.First(list[n]);
+            int low = int.MaxValue, high = 0;
+            for (int z = 0; z < SandGrid.Tile; z++)
+            {
+                int row = grid.Index(first + new int2(0, z));
+                for (int i = row; i < row + SandGrid.Tile; i++)
+                {
+                    low = math.min(low, surface[i]);
+                    high = math.max(high, surface[i]);
+                }
+            }
+            range[n] = new int2(low, high);
         }
     }
 
@@ -474,6 +602,7 @@ namespace BDY
                 }
                 change.low = math.min(change.low, from);
                 change.high = math.max(change.high, to);
+                change.largest = math.max(change.largest, math.abs(d));
                 // Kenara yakın değişiklik komşu chunk'ın mesh'ini de etkiler.
                 change.border |= (x < 3 ? 1 : 0) | (x >= SandGrid.Tile - 3 ? 2 : 0) | (z < 3 ? 4 : 0) | (z >= SandGrid.Tile - 3 ? 8 : 0);
                 if (d > 0)
@@ -490,7 +619,24 @@ namespace BDY
     {
         public int low, high;   // değişen voxel yükseklikleri
         public int border;
+        public int largest;     // en çok değişen sütun (birim)
         public float moved;     // gelen kum (birim)
         public float3 at;
+    }
+
+    /// <summary>Karonun, görüntüsü henüz yenilenmemiş değişimlerinin toplamı.</summary>
+    public struct PendingChange
+    {
+        public int low, high, border, largest;
+
+        public static PendingChange None => new PendingChange { low = int.MaxValue, high = -1 };
+
+        public void Add(SandChange change)
+        {
+            low = math.min(low, change.low);
+            high = math.max(high, change.high);
+            border |= change.border;
+            largest += change.largest;
+        }
     }
 }
