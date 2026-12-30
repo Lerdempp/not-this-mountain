@@ -1,0 +1,37 @@
+AMD Ryzen 5 7500F 6-Core Processor  | NVIDIA GeForce RTX 5060 Ti | 1920x1080
+
+## Voxel 10 cm (kurulum 0.60 sn)
+Tepe hacmi 106953 m3, voxel bellegi 117 MB, ucgen 3452 bin, Unity toplam bellek 1013 MB
+Bosta: ort 462 FPS | %99 3.8 ms | en kotu 10.4 ms | 16,7 ms ustu 0/1846
+El: ort 670 FPS | %99 2.2 ms | en kotu 8.1 ms | 16,7 ms ustu 0/8036 | hiz 0.01 m3/sn (hedef 0.01)
+Kaşık: ort 651 FPS | %99 2.6 ms | en kotu 5.4 ms | 16,7 ms ustu 0/7809 | hiz 0.052 m3/sn (hedef 0.05)
+Kürek: ort 612 FPS | %99 3.3 ms | en kotu 6.3 ms | 16,7 ms ustu 0/7341 | hiz 0.427 m3/sn (hedef 0.4)
+Kurek, ayni nokta: ort 651 FPS | %99 3.1 ms | en kotu 7.0 ms | 16,7 ms ustu 0/9771 | hiz 0.405 m3/sn (hedef 0.4)
+Kiyamet Kuregi (test): ort 96 FPS | %99 23.4 ms | en kotu 113.4 ms | 16,7 ms ustu 222/1724 | hiz 359.381 m3/sn (hedef 500)
+Kiyamet sonrasi kum: ort 74 FPS | %99 24.9 ms | en kotu 25.9 ms | 16,7 ms ustu 133/441
+Korunum hatasi (0 olmali): 0 birim | uyanik chunk 582 | voxel bellegi 187 MB | Unity toplam 1375 MB
+
+## Voxel 15 cm (kurulum 0.26 sn)
+Tepe hacmi 106953 m3, voxel bellegi 51 MB, ucgen 1533 bin, Unity toplam bellek 1284 MB
+Bosta: ort 756 FPS | %99 1.8 ms | en kotu 2.4 ms | 16,7 ms ustu 0/3025
+El: ort 889 FPS | %99 1.6 ms | en kotu 4.6 ms | 16,7 ms ustu 0/10668 | hiz 0.01 m3/sn (hedef 0.01)
+Kaşık: ort 835 FPS | %99 2.0 ms | en kotu 2.8 ms | 16,7 ms ustu 0/10023 | hiz 0.052 m3/sn (hedef 0.05)
+Kürek: ort 847 FPS | %99 2.0 ms | en kotu 4.8 ms | 16,7 ms ustu 0/10164 | hiz 0.427 m3/sn (hedef 0.4)
+Kurek, ayni nokta: ort 890 FPS | %99 1.9 ms | en kotu 3.5 ms | 16,7 ms ustu 0/13356 | hiz 0.405 m3/sn (hedef 0.4)
+Kiyamet Kuregi (test): ort 225 FPS | %99 16.1 ms | en kotu 46.4 ms | 16,7 ms ustu 30/4043 | hiz 410.658 m3/sn (hedef 500)
+Kiyamet sonrasi kum: ort 106 FPS | %99 16.5 ms | en kotu 19.5 ms | 16,7 ms ustu 6/633
+Korunum hatasi (0 olmali): 0 birim | uyanik chunk 334 | voxel bellegi 89 MB | Unity toplam 964 MB
+
+## Voxel 25 cm (kurulum 0.09 sn)
+Tepe hacmi 106953 m3, voxel bellegi 17 MB, ucgen 550 bin, Unity toplam bellek 913 MB
+Bosta: ort 968 FPS | %99 1.5 ms | en kotu 2.9 ms | 16,7 ms ustu 0/3870
+El: ort 1041 FPS | %99 1.5 ms | en kotu 3.0 ms | 16,7 ms ustu 0/12491 | hiz 0.01 m3/sn (hedef 0.01)
+Kaşık: ort 1006 FPS | %99 1.5 ms | en kotu 3.1 ms | 16,7 ms ustu 0/12072 | hiz 0.052 m3/sn (hedef 0.05)
+Kürek: ort 971 FPS | %99 1.7 ms | en kotu 2.7 ms | 16,7 ms ustu 0/11651 | hiz 0.427 m3/sn (hedef 0.4)
+Kurek, ayni nokta: ort 974 FPS | %99 1.7 ms | en kotu 4.1 ms | 16,7 ms ustu 0/14611 | hiz 0.405 m3/sn (hedef 0.4)
+Kiyamet Kuregi (test): ort 720 FPS | %99 8.1 ms | en kotu 14.9 ms | 16,7 ms ustu 0/12959 | hiz 410.484 m3/sn (hedef 500)
+Kiyamet sonrasi kum: ort 555 FPS | %99 9.2 ms | en kotu 25.8 ms | 16,7 ms ustu 2/3323
+Korunum hatasi (0 olmali): 0 birim | uyanik chunk 156 | voxel bellegi 34 MB | Unity toplam 782 MB
+
+Konsol hatasi: 0
+BITTI

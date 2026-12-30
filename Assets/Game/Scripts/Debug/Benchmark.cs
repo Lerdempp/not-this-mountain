@@ -1,0 +1,169 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.Profiling;
+
+namespace BDY
+{
+    /// <summary>
+    /// Ölçüm koşusu (-benchmark). Her voxel boyutunda her aletle otomatik kazar;
+    /// m³/sn hızını, kare sürelerini ve belleği rapora yazar, sonra çıkar.
+    /// </summary>
+    public class Benchmark : MonoBehaviour
+    {
+        Game game;
+        readonly StringBuilder report = new StringBuilder();
+        string folder;
+        int errors;
+
+        public void Init(Game game)
+        {
+            this.game = game;
+            folder = Argument("-benchOut") ?? Path.Combine(Application.persistentDataPath, "olcum");
+            Directory.CreateDirectory(folder);
+            Application.logMessageReceived += OnLog;
+            StartCoroutine(Run());
+        }
+
+        static string Argument(string name)
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+
+        void OnLog(string message, string stack, LogType type)
+        {
+            if (type == LogType.Log || type == LogType.Warning) return;
+            errors++;
+            Line("HATA: " + message);
+        }
+
+        void Line(string text)
+        {
+            report.AppendLine(text);
+            File.WriteAllText(Path.Combine(folder, "rapor.txt"), report.ToString());
+        }
+
+        static string N(double v, string format = "0.###") => v.ToString(format, CultureInfo.InvariantCulture);
+
+        IEnumerator Run()
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            game.Player.InputEnabled = false;
+            yield return new WaitForSeconds(3f);
+            Line($"{SystemInfo.processorType} | {SystemInfo.graphicsDeviceName} | {Screen.width}x{Screen.height}");
+
+            foreach (float size in game.Config.voxelSizeOptions)
+            {
+                var started = Time.realtimeSinceStartup;
+                game.Rebuild(size);
+                var world = game.Terrain.World;
+                Line($"\n## Voxel {N(size * 100, "0")} cm (kurulum {N(Time.realtimeSinceStartup - started, "0.00")} sn)");
+                Line($"Tepe hacmi {N(world.InitialVolume, "0")} m3, voxel bellegi {world.VoxelBytes / 1048576} MB, ucgen {game.Terrain.Triangles / 1000} bin, " +
+                     $"Unity toplam bellek {Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB");
+                yield return new WaitForSeconds(2f);
+                yield return Measure("Bosta", 4f, null);
+                yield return Shot($"v{N(size * 100, "0")}_baslangic");
+
+                for (int tool = 0; tool < game.Config.tools.Length; tool++)
+                {
+                    Place(48f, -18f + tool * 6f, 38f);
+                    game.User.Equip(tool);
+                    yield return new WaitForSeconds(0.5f);
+                    yield return Measure(game.Config.tools[tool].displayName, 12f, t => game.Player.SetLook(180f + math.sin(t * 1.3f) * 22f, 38f + math.sin(t * 0.7f) * 9f));
+                    yield return Shot($"v{N(size * 100, "0")}_alet{tool + 1}");
+                }
+
+                // Aynı noktada derin çukur: üstteki kum içine kaymalı.
+                Place(44f, 12f, 50f);
+                game.User.Equip(2);
+                yield return new WaitForSeconds(0.5f);
+                yield return Measure("Kurek, ayni nokta", 15f, null);
+                yield return Shot($"v{N(size * 100, "0")}_cukur");
+
+                game.User.Equip(DigAuthority.DoomToolId);
+                int spot = 0;
+                Around(spot);
+                yield return new WaitForSeconds(0.5f);
+                // Her 3 saniyede tepenin baska bir yanina gecer ki isin bosa gitmesin.
+                yield return Measure("Kiyamet Kuregi (test)", 18f, t =>
+                {
+                    if ((int)(t / 3f) != spot) Around(spot = (int)(t / 3f));
+                });
+                yield return Shot($"v{N(size * 100, "0")}_kiyamet");
+                yield return Measure("Kiyamet sonrasi kum", 6f, null, false);
+                Line($"Korunum hatasi (0 olmali): {world.ConservationError()} birim | uyanik chunk {world.active.Count} | " +
+                     $"voxel bellegi {world.VoxelBytes / 1048576} MB | Unity toplam {Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB");
+            }
+            Line($"\nKonsol hatasi: {errors}");
+            Line("BITTI");
+            Application.Quit();
+        }
+
+        void Place(float z, float x, float pitch)
+        {
+            float y = game.Terrain.World.hill.Height(x, z) + 0.3f;
+            game.Player.Teleport(new Vector3(x, y, z), 180f, pitch);
+        }
+
+        void Around(int spot)
+        {
+            float angle = spot * 60f;
+            var position = Quaternion.Euler(0, angle, 0) * new Vector3(0, 0, 46f);
+            position.y = game.Terrain.World.hill.Height(position.x, position.z) + 0.3f;
+            game.Player.Teleport(position, angle + 180f, 18f);
+        }
+
+        IEnumerator Measure(string label, float seconds, Action<float> aim, bool dig = true)
+        {
+            var frames = new List<float>(20000);
+            var world = game.Terrain.World;
+            bool digging = dig && label != "Bosta";
+            double before = world.RemovedVolume;
+            // Onceki ekran goruntusunun kaydi ilk karelere yansimasin.
+            yield return null;
+            yield return null;
+            game.User.AutoDig = digging;
+            float start = Time.time;
+            yield return null;
+            while (Time.time - start < seconds)
+            {
+                aim?.Invoke(Time.time - start);
+                frames.Add(Time.unscaledDeltaTime * 1000f);
+                yield return null;
+            }
+            float elapsed = Time.time - start;
+            game.User.AutoDig = false;
+            yield return null;
+
+            frames.Sort();
+            float total = 0;
+            foreach (float f in frames) total += f;
+            float worst = frames[frames.Count - 1];
+            float p99 = frames[(int)(frames.Count * 0.99f)];
+            string rate = "";
+            if (digging)
+            {
+                var tool = game.Authority.Tool(game.User.ToolId);
+                rate = $" | hiz {N((world.RemovedVolume - before) / elapsed)} m3/sn (hedef {N(tool.Rate(game.Authority.Levels(0, game.User.ToolId)))})";
+            }
+            int slow = frames.FindAll(f => f > 16.7f).Count;
+            Line($"{label}: ort {N(1000f * frames.Count / total, "0")} FPS | %99 {N(p99, "0.0")} ms | en kotu {N(worst, "0.0")} ms | 16,7 ms ustu {slow}/{frames.Count}{rate}");
+        }
+
+        IEnumerator Shot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            var texture = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), texture.EncodeToPNG());
+            Destroy(texture);
+        }
+    }
+}

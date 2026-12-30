@@ -1,0 +1,94 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace BDY
+{
+    /// <summary>Sahnedeki tek başlangıç noktası: araziyi, yetkiliyi ve oyuncuyu kurar.</summary>
+    public class Game : MonoBehaviour
+    {
+        [SerializeField] GameConfig config;
+
+        public GameConfig Config => config;
+        public VoxelTerrain Terrain { get; private set; }
+        public DigAuthority Authority { get; private set; }
+        public PlayerController Player { get; private set; }
+        public ToolUser User { get; private set; }
+        public float VoxelSize { get; private set; }
+
+        InputAction reset, voxel, escape, click;
+
+        public void SetConfig(GameConfig value) => config = value;
+
+        void Awake()
+        {
+            Application.runInBackground = true;
+            VoxelSize = config.voxelSize;
+
+            Terrain = new GameObject("Arazi").AddComponent<VoxelTerrain>();
+            Terrain.Build(config, VoxelSize);
+            Authority = new DigAuthority(Terrain, config);
+
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ground.name = "Zemin";
+            ground.transform.position = new Vector3(0, -0.52f, 0);
+            ground.transform.localScale = new Vector3(600, 1, 600);
+            ground.GetComponent<MeshRenderer>().sharedMaterial = config.groundMaterial;
+
+            var body = new GameObject("Oyuncu");
+            body.AddComponent<CharacterController>();
+            Player = body.AddComponent<PlayerController>();
+            Player.Terrain = Terrain;
+            User = body.AddComponent<ToolUser>();
+            User.Init(Player, Authority, config);
+            Spawn();
+
+            gameObject.AddComponent<DigFeedback>().Init(Player, Authority, Terrain, config);
+            gameObject.AddComponent<Hud>().Init(this);
+
+            reset = Key("<Keyboard>/r");
+            voxel = Key("<Keyboard>/v");
+            escape = Key("<Keyboard>/escape");
+            click = Key("<Mouse>/leftButton");
+
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-benchmark") >= 0)
+                gameObject.AddComponent<Benchmark>().Init(this);
+        }
+
+        static InputAction Key(string binding)
+        {
+            var action = new InputAction(binding: binding);
+            action.Enable();
+            return action;
+        }
+
+        /// <summary>Tepenin güney yamacında, yukarı bakarak başlar.</summary>
+        public void Spawn()
+        {
+            float z = 48f;
+            Player.Teleport(new Vector3(0, Terrain.World.hill.Height(0, z) + 0.3f, z), 180f, 15f);
+        }
+
+        public void Rebuild(float voxelSize)
+        {
+            VoxelSize = voxelSize;
+            Terrain.Build(config, voxelSize);
+            Spawn();
+        }
+
+        void Update()
+        {
+            if (!Player.InputEnabled) return;
+            if (click.WasPressedThisFrame()) Cursor.lockState = CursorLockMode.Locked;
+            if (escape.WasPressedThisFrame()) Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
+            if (reset.WasPressedThisFrame()) Rebuild(VoxelSize);
+            if (voxel.WasPressedThisFrame())
+            {
+                var options = config.voxelSizeOptions;
+                int i = Array.FindIndex(options, o => Mathf.Approximately(o, VoxelSize));
+                Rebuild(options[(i + 1) % options.Length]);
+            }
+        }
+    }
+}

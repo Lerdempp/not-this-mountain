@@ -1,0 +1,6 @@
+{
+  "name": "BDY.Editor",
+  "rootNamespace": "BDY.EditorTools",
+  "references": ["BDY.Game", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"],
+  "includePlatforms": ["Editor"]
+}

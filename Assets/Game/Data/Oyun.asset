@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 165aab6261a322745b49f15b1c0497ae, type: 3}
+  m_Name: Oyun
+  m_EditorClassIdentifier: BDY.Game::BDY.GameConfig
+  voxelSize: 0.15
+  voxelSizeOptions:
+  - 0.1
+  - 0.15
+  - 0.25
+  hillHeight: 30
+  sand: {fileID: 11400000, guid: 31884905ba1242544a37cafe1269d0c7, type: 2}
+  rock: {fileID: 11400000, guid: e88de4e482114054cb481115d7fed99c, type: 2}
+  tools:
+  - {fileID: 11400000, guid: 3277286b06ddab0418a00693ff55c952, type: 2}
+  - {fileID: 11400000, guid: 20407a74e4442dc47830b33302933abe, type: 2}
+  - {fileID: 11400000, guid: 928748bcdd6f880409535053b3b6df11, type: 2}
+  doomShovelTest: {fileID: 11400000, guid: 0c6235193e766574b9083f7c192c2edf, type: 2}
+  terrainMaterial: {fileID: 2100000, guid: ff9c61a341b23f8459a5b2687ade56e2, type: 2}
+  groundMaterial: {fileID: 2100000, guid: 844b0cb2489d34e47ba3686b98b4e01a, type: 2}
+  dustMaterial: {fileID: 2100000, guid: e34f86decad409f4d8ba30dcd2324dc9, type: 2}
+  debrisMaterial: {fileID: 2100000, guid: 77cc5b588ff37f744b39c866e056ff92, type: 2}
+  skinMaterial: {fileID: 2100000, guid: fd18519e22aa1ba46ab38f5d6374d5cd, type: 2}
+  metalMaterial: {fileID: 2100000, guid: 5cfe2d5bb00e21d4f8e013f469ad26b7, type: 2}
+  woodMaterial: {fileID: 2100000, guid: 8bf514c0519acbe4aa47f69361df2b1c, type: 2}

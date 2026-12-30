@@ -137,19 +137,21 @@ Bitiş testi:
 
 Kazılan malzeme bu aşamada yok olur. Yalnızca el, kaşık ve kürek oynanır.
 
-- [ ] Unity projesini 3D URP ile kur, Git’e bağla
+- [x] Unity projesini 3D URP ile kur, Git’e bağla
 - [ ] Birinci şahıs yürüme, koşma, zıplama ve bakış
-- [ ] 30 metrelik, içi dolu voxel test tepesi
-- [ ] Vurulan yerde boşluk açan kazma
-- [ ] El, kaşık ve kürek: farklı boyut, şekil ve hız
-- [ ] Geliştirmelere uygun ScriptableObject alet verisi
-- [ ] El, kaşık ve küreğin gerçek m³/sn hızını ölçme
-- [ ] Dik kenarlardan boşluğa kayan kum
-- [ ] Kaymayan kaya ve kayan kum olarak iki malzeme
+- [x] 30 metrelik, içi dolu voxel test tepesi
+- [x] Vurulan yerde boşluk açan kazma
+- [x] El, kaşık ve kürek: farklı boyut, şekil ve hız
+- [x] Geliştirmelere uygun ScriptableObject alet verisi
+- [x] El, kaşık ve küreğin gerçek m³/sn hızını ölçme
+- [x] Dik kenarlardan boşluğa kayan kum
+- [x] Kaymayan kaya ve kayan kum olarak iki malzeme
 - [ ] Vuruş sesi, toz ve hafif kamera sarsıntısı
-- [ ] Yok etme yüzdesi sayacı (dağdan ayrılan hacim / başlangıç hacmi)
+- [x] Yok etme yüzdesi sayacı (dağdan ayrılan hacim / başlangıç hacmi)
 - [ ] 10, 15 ve 25 cm voxelde FPS ve bellek karşılaştırması, voxel boyutu kararı
-- [ ] Geçici tuşla tam geliştirilmiş Kıyamet Küreği performans testi (500 m³/sn, yaklaşık 6 m yarıçap): seri kazarken ve kum kayarken FPS ölç, akıcı değilse Erdem'e söyle
+- [x] Geçici tuşla tam geliştirilmiş Kıyamet Küreği performans testi (500 m³/sn, yaklaşık 6 m yarıçap): seri kazarken ve kum kayarken FPS ölç, akıcı değilse Erdem'e söyle
+
+Ölçüm sonuçları: `Docs/asama1-olcum.txt`. Aşama, Erdem bitiş testini oynayıp onaylayınca kapanır.
 
 ### Aşama 2: Taşıma, satış ve geliştirme
 
