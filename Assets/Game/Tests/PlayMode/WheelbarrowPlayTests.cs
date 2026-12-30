@@ -9,6 +9,13 @@ namespace BDY.PlayTests
     {
         Wheelbarrow Barrow => authority.Barrow;
 
+        [UnitySetUp]
+        public IEnumerator GiveBarrow()
+        {
+            game.GiveBarrow();
+            yield return Wait();
+        }
+
         IEnumerator StandByBarrow()
         {
             var at = Barrow.transform.position;

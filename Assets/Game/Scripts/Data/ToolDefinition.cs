@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BDY
 {
-    public enum ToolVisual { Hand, Spoon, Shovel, DoomShovel }
+    public enum ToolVisual { Hand, Spoon, Shovel, DoomShovel, SteelShovel, GiantShovel, RocketShovel }
 
     [Serializable]
     public struct UpgradeLevels
@@ -69,6 +69,13 @@ namespace BDY
 
         /// <summary>Genişlik çukurla birlikte taşıma sınırını da büyütür.</summary>
         public float Carry(UpgradeLevels l) => carryCapacity * VolumePerHit(l) / VolumePerHit(default);
+
+        [Header("Ustalık (üç geliştirme de 5 iken)")]
+        public string masteryName;
+        [Tooltip("Vuruş aralığı çarpanı")] public float masteryInterval = 1f;
+        [Tooltip("Büyük darbenin hacim çarpanı")] public float masteryVolume = 1f;
+        [Tooltip("Şarjın dolma süresi (sn), Kıyamet")] public float chargeTime = 1.5f;
+        [Tooltip("Atılma hızı (m/sn), roketli kürek")] public float dashSpeed = 6f;
 
         [Header("His")]
         public float shake = 0.3f;

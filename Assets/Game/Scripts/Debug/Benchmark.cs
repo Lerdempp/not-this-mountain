@@ -58,7 +58,6 @@ namespace BDY
             Application.targetFrameRate = -1;
             game.Player.InputEnabled = false;
             bool trade = Array.IndexOf(Environment.GetCommandLineArgs(), "-benchTrade") >= 0;
-            if (!trade) game.Authority.GrantAll(0);
             if (trade)
             {
                 yield return Trade();
@@ -75,6 +74,7 @@ namespace BDY
                 if (only > 0 && !Mathf.Approximately(only, size)) continue;
                 var started = Time.realtimeSinceStartup;
                 game.Rebuild(size);
+                game.Authority.GrantAll(0);   // Rebuild satin alinanlari sifirlar
                 var world = game.Terrain.World;
                 Line($"\n## Voxel {N(size * 100, "0")} cm (kurulum {N(Time.realtimeSinceStartup - started, "0.00")} sn)");
                 Line($"Tepe hacmi {N(world.InitialVolume, "0")} m3, voxel bellegi {world.VoxelBytes / 1048576} MB, ucgen {game.Terrain.Triangles / 1000} bin, " +
@@ -110,6 +110,26 @@ namespace BDY
                 });
                 yield return Shot($"v{N(size * 100, "0")}_kiyamet");
                 yield return Measure("Kiyamet sonrasi kum", 6f, null, false);
+                // Ust uste vurus: taze tepenin 5 ayri yanina art arda Kiyamet, sonra kayma.
+                game.Rebuild(size);
+                game.Authority.IgnoreCargo = true;
+                world = game.Terrain.World;
+                yield return new WaitForSeconds(2f);
+                Around(spot = 0);
+                yield return new WaitForSeconds(0.5f);
+                float next = 0;
+                int hits = 0;
+                yield return Measure("Ayri yerlere 5 Kiyamet", 7f, t =>
+                {
+                    if (hits >= 5 || t < next) return;
+                    next = t + 1.2f;
+                    Around(spot = hits++);
+                    var eye = game.Player.Eye.transform;
+                    game.Authority.Submit(new DigRequest { toolId = GameAuthority.DoomToolId, origin = eye.position, direction = eye.forward });
+                }, false);
+                yield return Shot($"v{N(size * 100, "0")}_ustuste");
+                Line($"5 vurusta kalkan {N(world.RemovedVolume, "0")} m3");
+                yield return Measure("5 vurus sonrasi kum", 10f, null, false);
                 float settling = Time.time;
                 while (world.AwakeChunks > 0 && Time.time - settling < 120f) yield return null;
                 Line($"Kum, olcum bittikten sonra {N(Time.time - settling, "0.0")} sn daha akti (son kum siniri {world.SandLimit} chunk)");
@@ -185,7 +205,7 @@ namespace BDY
             authority.Reset();
             yield return new WaitForSeconds(0.3f);
             var hand = authority.Load(0, 0);
-            hand.Add(0.03, 0);
+            hand.Add(game.Config.spoonGiftSales / game.Config.sand.pricePerCubicMeter, 0);   // hediye esigi
             game.Player.Teleport(new Vector3(3f, 0.1f, 63f), 180f, 20f);
             yield return new WaitForSeconds(0.3f);
             authority.Submit(new UseRequest());

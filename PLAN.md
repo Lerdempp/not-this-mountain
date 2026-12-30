@@ -113,6 +113,7 @@ Kurallar:
 - Sesli sohbet mesafeye bağlıdır, uzaklaşan arkadaşın sesi de uzaklaşır.
 - Aletler arkadaşa da işler: kürek uçurur, el arabası taşır, satış noktası 3 liraya satar.
 - Kuma gömülen oyuncu konuşabilir ama kıpırdayamaz, arkadaşı kazıp çıkarır.
+- Şimdilik (tek kişilik, 2026-12-30 kararı): başı kuma gömülen oyuncu başlangıca döner, yalnızca elindeki kum gider. Kurtarma Aşama 4'te bunun yerini alır.
 - Kaza zaman kaybettirir ama ilerlemeyi silmez. Oyuncu birkaç saniyede geri döner.
 - Rushmore’daki yüzler gerçek başkanlar değil, uydurma komik suratlardır.
 

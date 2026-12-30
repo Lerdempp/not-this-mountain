@@ -16,6 +16,10 @@ namespace BDY
         /// <summary>Taşınan yükün yavaşlatması.</summary>
         public float SpeedFactor = 1f;
         public float Yaw => yaw;
+        public bool Grounded => body.isGrounded;
+        Vector3 dash;
+        /// <summary>Kısa süreli atılma (roketli kürek).</summary>
+        public void Dash(Vector3 velocity) => dash = velocity;
         /// <summary>Taşınan şeyin hareketi kısıtlaması (araba engele dayanınca).</summary>
         public System.Func<Vector3, Vector3> Constrain;
 
@@ -88,6 +92,8 @@ namespace BDY
             if (body.isGrounded && locked && jump.WasPressedThisFrame()) fall = Mathf.Sqrt(-2f * Gravity * JumpHeight);
             fall += Gravity * Time.deltaTime;
             if (Constrain != null) velocity = Constrain(velocity);
+            velocity += dash;
+            dash = Vector3.MoveTowards(dash, Vector3.zero, 18f * Time.deltaTime);
             velocity.y = fall;
             body.Move(velocity * Time.deltaTime);
             Unbury();
@@ -98,7 +104,7 @@ namespace BDY
             Eye.transform.localRotation = Quaternion.Euler(pitch, 0, 0) * Quaternion.Euler(jitter);
         }
 
-        // Üstüne kum akan oyuncu mesh'in içine düşmesin. Gömülme ve kurtarma Aşama 4'te.
+        // Ayağa akan kum oyuncuyu yukarı iter. Baş gömülürse GameAuthority başlangıca döndürür.
         void Unbury()
         {
             if (Terrain == null || Terrain.World == null) return;

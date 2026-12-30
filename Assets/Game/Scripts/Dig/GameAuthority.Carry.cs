@@ -154,7 +154,9 @@ namespace BDY
         {
             Heaps.Clear();
             ResetStones();
-            if (Barrow != null) Barrow.ResetToStart();
+            // Araba satın alınır; sıfırlamada o da gider.
+            if (Barrow != null) UnityEngine.Object.Destroy(Barrow.gameObject);
+            Barrow = null;
         }
     }
 }

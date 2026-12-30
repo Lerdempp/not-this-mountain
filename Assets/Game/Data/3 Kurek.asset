@@ -29,3 +29,6 @@ MonoBehaviour:
   price: 500
   upgradePrice: 100
   upgradeGrowth: 1.6
+  masteryName: Durmadan kazma
+  masteryInterval: 0.6
+  masteryVolume: 1

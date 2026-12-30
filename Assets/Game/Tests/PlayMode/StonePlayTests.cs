@@ -82,6 +82,8 @@ namespace BDY.PlayTests
         [UnityTest]
         public IEnumerator StoneGoesIntoTheWheelbarrow()
         {
+            game.GiveBarrow();
+            yield return Wait(1f);
             var stone = authority.SpawnStone(0.12f, new Vector3(-6f, 1f, 62f), Vector3.zero);
             yield return Wait(1.5f);
             yield return StandBy(stone);

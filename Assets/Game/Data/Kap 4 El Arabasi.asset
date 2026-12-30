@@ -15,6 +15,6 @@ MonoBehaviour:
   displayName: "El arabas\u0131"
   visual: 2
   capacity: 5
-  price: 0
+  price: 2000
   moveFactor: 0.8
   tipAngle: 22

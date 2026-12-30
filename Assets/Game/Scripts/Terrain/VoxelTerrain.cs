@@ -21,6 +21,8 @@ namespace BDY
         const float FlowRemeshInterval = 0.1f;
         const float ColliderRange = 10f;     // bu kadar yakındaki chunk'ların collider'ı yenilenir
         const int StaleBakesPerFrame = 8;
+        // Oynarken bir karede en çok bu kadar mesh yenilenir; kurulum sınırsızdır.
+        const int MaxMeshPerFrame = 12;
 
         class ChunkView
         {
@@ -150,7 +152,7 @@ namespace BDY
             ScheduleBake();
             watch.Restart();
             StartMeshing();
-            if (meshed) meshLimit = Adapt(meshLimit, meshMs + watch.Elapsed.TotalMilliseconds, MeshBudgetMs, 8, BatchSize);
+            if (meshed) meshLimit = Adapt(meshLimit, meshMs + watch.Elapsed.TotalMilliseconds, MeshBudgetMs, 8, MaxMeshPerFrame);
             JobHandle.ScheduleBatchedJobs();
         }
 

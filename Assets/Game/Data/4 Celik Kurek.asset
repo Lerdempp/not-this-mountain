@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b0578883df53b44eb11e884ba7311cb, type: 3}
+  m_Name: 4 Celik Kurek
+  m_EditorClassIdentifier: BDY.Game::BDY.ToolDefinition
+  displayName: "\xC7elik K\xFCrek"
+  visual: 4
+  baseRate: 4
+  maxRate: 18
+  baseInterval: 0.8
+  maxInterval: 0.6
+  baseRockFactor: 0.25
+  maxRockFactor: 0.7
+  shapeAxes: {x: 1.4, y: 0.7, z: 1.1}
+  shapeExponent: 4
+  range: 3.4
+  carryCapacity: 3
+  price: 8000
+  upgradePrice: 160
+  upgradeGrowth: 1.6
+  shake: 0.55
+  soundPitch: 0.85
+  masteryName: Zıplayıp saplama (havada vur)
+  masteryInterval: 1
+  masteryVolume: 3

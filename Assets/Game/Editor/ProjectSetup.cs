@@ -57,6 +57,17 @@ namespace BDY.EditorTools
             var hand = Tool("1 El", "El", ToolVisual.Hand, 0.01f, 0.03f, 0.55f, 0.4f, new Vector3(1.4f, 0.7f, 0.8f), 2f, 2.5f, 0.12f, 0.75f, 0.03f, 0f, 5f);
             var spoon = Tool("2 Kasik", "Kaşık", ToolVisual.Spoon, 0.05f, 0.2f, 0.4f, 0.28f, new Vector3(0.8f, 0.8f, 1.35f), 2f, 2.6f, 0.08f, 1.6f, 0.06f, 0f, 20f);
             var shovel = Tool("3 Kurek", "Kürek", ToolVisual.Shovel, 0.4f, 2.5f, 0.8f, 0.5f, new Vector3(1.45f, 0.65f, 1.1f), 4f, 3.2f, 0.45f, 0.95f, 0.3f, 500f, 100f);
+            var steel = Tool("4 Celik Kurek", "Çelik Kürek", ToolVisual.SteelShovel, 4f, 18f, 0.8f, 0.6f, new Vector3(1.4f, 0.7f, 1.1f), 4f, 3.4f, 0.55f, 0.85f, 3f, 8000f, 160f);
+            var giant = Tool("5 Dev Kurek", "Dev Kürek", ToolVisual.GiantShovel, 25f, 100f, 1f, 0.8f, new Vector3(1.5f, 0.8f, 1.1f), 4f, 5f, 0.8f, 0.7f, 25f, 80000f, 1600f);
+            var rocket = Tool("6 Roketli Kurek", "Roketli Kürek", ToolVisual.RocketShovel, 120f, 300f, 0.9f, 0.8f, new Vector3(1f, 1f, 1.6f), 2f, 6f, 1f, 0.6f, 110f, 500000f, 10000f);
+            var apocalypse = Tool("7 Kiyamet Kuregi", "Kıyamet Küreği", ToolVisual.DoomShovel, 320f, 500f, 1.2f, 1f, Vector3.one, 2f, 10f, 1.2f, 0.45f, 390f, 3000000f, 60000f);
+            Mastery(hand, "İki elle kazma", 0.5f, 1f);
+            Mastery(spoon, "Çift kaşık", 0.5f, 1f);
+            Mastery(shovel, "Durmadan kazma", 0.6f, 1f);
+            Mastery(steel, "Zıplayıp saplama (havada vur)", 1f, 3f);
+            Mastery(giant, "Savurma (geniş darbe, taşları uçurur)", 1f, 1.5f);
+            Mastery(rocket, "Atılıp tünel açma", 0.5f, 1f);
+            Mastery(apocalypse, "Şarjlı dev darbe (basılı tut, bırak)", 1f, 3f);
             var doom = Tool("Test Kiyamet Kuregi", "Kıyamet Küreği (test)", ToolVisual.DoomShovel, 320f, 500f, 1.2f, 1f, Vector3.one, 2f, 25f, 1.2f, 0.45f, 0.1f, 0f, 10f);
 
             var bucket = Container("Kap 2 Kova", "Kova", ContainerVisual.Bucket, 0.6f, 30f);
@@ -65,6 +76,7 @@ namespace BDY.EditorTools
             {
                 c.displayName = "El arabası";
                 c.visual = ContainerVisual.Wheelbarrow;
+                c.price = 2000f;
                 c.capacity = 5f;
                 c.price = 0f;
                 c.moveFactor = 0.8f;
@@ -91,7 +103,7 @@ namespace BDY.EditorTools
             });
             config.sand = sand;
             config.rock = rock;
-            config.tools = new[] { hand, spoon, shovel };
+            config.tools = new[] { hand, spoon, shovel, steel, giant, rocket, apocalypse };
             config.containers = new[] { bucket, basket };
             config.wheelbarrow = wheelbarrow;
             config.doomShovelTest = doom;
@@ -170,6 +182,16 @@ namespace BDY.EditorTools
                 t.shake = shake;
                 t.soundPitch = pitch;
             });
+
+        /// <summary>Yalnızca boşsa doldurur; elle verilen ayarın üstüne yazmaz.</summary>
+        static void Mastery(ToolDefinition tool, string name, float interval, float volume)
+        {
+            if (!string.IsNullOrEmpty(tool.masteryName)) return;
+            tool.masteryName = name;
+            tool.masteryInterval = interval;
+            tool.masteryVolume = volume;
+            EditorUtility.SetDirty(tool);
+        }
 
         static ContainerDefinition Container(string file, string display, ContainerVisual visual, float capacity, float price) =>
             Asset<ContainerDefinition>(file, c =>

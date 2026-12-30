@@ -70,7 +70,7 @@ namespace BDY
             (position, moundSize) =
                 visual == ToolVisual.Hand ? (new Vector3(0, 0.045f, 0.03f), new Vector3(0.1f, 0.06f, 0.11f)) :
                 visual == ToolVisual.Spoon ? (new Vector3(0, 0.014f, 0.14f), new Vector3(0.055f, 0.035f, 0.075f)) :
-                (new Vector3(0, 0.025f, 0.42f), new Vector3(0.16f, 0.09f, 0.18f));
+                (new Vector3(0, 0.025f, 0.42f), new Vector3(0.16f, 0.09f, 0.18f) * ToolUser.HeadSize(visual));
             mound = SellPoint.Part(user.Model, PrimitiveType.Sphere, position, moundSize, Sand, false);
             mound.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         }

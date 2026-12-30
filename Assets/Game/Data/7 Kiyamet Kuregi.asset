@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b0578883df53b44eb11e884ba7311cb, type: 3}
+  m_Name: 7 Kiyamet Kuregi
+  m_EditorClassIdentifier: BDY.Game::BDY.ToolDefinition
+  displayName: "K\u0131yamet K\xFCre\u011Fi"
+  visual: 3
+  baseRate: 320
+  maxRate: 500
+  baseInterval: 1.2
+  maxInterval: 1
+  baseRockFactor: 0.25
+  maxRockFactor: 0.7
+  shapeAxes: {x: 1, y: 1, z: 1}
+  shapeExponent: 2
+  range: 10
+  carryCapacity: 390
+  price: 3000000
+  upgradePrice: 60000
+  upgradeGrowth: 1.6
+  shake: 1.2
+  soundPitch: 0.45
+  masteryName: Şarjlı dev darbe (basılı tut, bırak)
+  masteryInterval: 1
+  masteryVolume: 3

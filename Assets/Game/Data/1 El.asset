@@ -29,3 +29,6 @@ MonoBehaviour:
   price: 0
   upgradePrice: 5
   upgradeGrowth: 1.6
+  masteryName: İki elle kazma
+  masteryInterval: 0.5
+  masteryVolume: 1

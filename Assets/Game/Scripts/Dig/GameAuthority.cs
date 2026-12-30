@@ -12,6 +12,8 @@ namespace BDY
         public int toolId;
         public Vector3 origin;
         public Vector3 direction;
+        /// <summary>Basılı tutarak doldurulan darbe, 0-1 (Kıyamet ustalığı).</summary>
+        public float charge;
     }
 
     public struct DigResult
@@ -78,6 +80,7 @@ namespace BDY
         public const float FallTime = 2.5f;
         const int GiftTool = 1;   // kaşık
         const int Nobody = -1;
+        double sales;   // takımın toplam satışı
 
         readonly VoxelTerrain terrain;
         readonly GameConfig config;
@@ -88,6 +91,7 @@ namespace BDY
         readonly Queue<BuyContainerRequest> containerBuys = new Queue<BuyContainerRequest>();
         readonly Queue<UpgradeRequest> upgrades = new Queue<UpgradeRequest>();
         readonly Shop shop;
+        readonly ContainerDefinition[] chain;
         public readonly List<Delivery> Deliveries = new List<Delivery>();
         /// <summary>Ekranda gösterilecek haber (patron, teslimat).</summary>
         public event Action<string> Notice;
@@ -102,7 +106,9 @@ namespace BDY
         public Vector3 BucketPosition { get; private set; }
         /// <summary>Takımın kabı var mı (kova ya da sepet)?</summary>
         public bool HasContainer => shop.Container >= 0;
-        public ContainerDefinition Container => HasContainer ? config.containers[shop.Container] : null;
+        public ContainerDefinition Container => HasContainer ? config.containers[Math.Min(shop.Container, config.containers.Length - 1)] : null;
+        /// <summary>Katalogdaki sırayla: kaplar, sonra el arabası.</summary>
+        public IReadOnlyList<ContainerDefinition> CarryChain => chain;
         public bool ContainerOwned(int index) => shop.Container >= index;
         public bool ContainerOrdered(int index) => shop.OrderedContainer >= index;
         public bool BucketOnGround => HasContainer && holder == Nobody;
@@ -122,7 +128,9 @@ namespace BDY
         {
             this.terrain = terrain;
             this.config = config;
-            shop = new Shop(config.tools, config.containers);
+            // El arabası taşıma zincirinin son halkasıdır.
+            chain = new List<ContainerDefinition>(config.containers) { config.wheelbarrow }.ToArray();
+            shop = new Shop(config.tools, chain);
             Bucket = new Cargo();
             terrain.Simulating += Process;
         }
@@ -189,7 +197,8 @@ namespace BDY
             if (tool != null)
             {
                 load.Name = tool.displayName;
-                load.Capacity = tool.Carry(Levels(playerId, toolId));
+                // Büyük darbe tek seferde sığsın.
+                load.Capacity = tool.Carry(Levels(playerId, toolId)) * (Mastered(playerId, toolId) ? Mathf.Max(1f, tool.masteryVolume) : 1f);
             }
             return load;
         }
@@ -231,6 +240,7 @@ namespace BDY
             upgrades.Clear();
             Deliveries.Clear();
             ResetCarry();
+            sales = 0;
             shop.Reset();
         }
 
@@ -244,6 +254,7 @@ namespace BDY
             while (digs.Count > 0) Execute(digs.Dequeue());
             if (BucketOnGround) Settle();
             ProcessCarry();
+            CheckBurial(0);
         }
 
         void Execute(UseRequest request)
@@ -274,7 +285,8 @@ namespace BDY
             EmptyCarry(player);
             shop.Earn(value);
             Sold?.Invoke(value);
-            if (shop.TryGift(player, GiftTool))
+            sales += value;
+            if (sales >= config.spoonGiftSales && shop.TryGift(player, GiftTool))
             {
                 Drop(player, GiftTool);
                 Notice?.Invoke("Patron: \"Al şu kaşığı, tırnakların şirket malı.\"");
@@ -297,6 +309,12 @@ namespace BDY
                 BucketPosition = box.position;
             }
             shop.DeliverContainer(box.containerId);
+            if (box.containerId == config.containers.Length)
+            {
+                AddBarrow(config.wheelbarrow, box.position, 180f);
+                Notice?.Invoke("El arabası takımın!");
+                return;
+            }
             var container = config.containers[box.containerId];
             Bucket.Name = container.displayName;
             Bucket.Capacity = container.capacity;
@@ -308,7 +326,7 @@ namespace BDY
             if (!shop.TryOrderContainer(request.containerId)) return;
             Drop(request.playerId, -1);
             Deliveries[Deliveries.Count - 1].containerId = request.containerId;
-            Notice?.Invoke($"{config.containers[request.containerId].displayName} yolda. Satış noktasının yanına bak.");
+            Notice?.Invoke($"{chain[request.containerId].displayName} yolda. Satış noktasının yanına bak.");
         }
 
         void Execute(BuyRequest request)
@@ -345,11 +363,13 @@ namespace BDY
             var levels = Levels(request.playerId, request.toolId);
             nextAllowed.TryGetValue(request.playerId, out float next);
             float now = Time.time;
-            if (now < next - 0.05f) return;
+            // Saplama bekleme süresine takılmaz: havada kalma süresi kısadır.
+            bool slam = CanSlam(request.playerId, request.toolId);
+            if (!slam && now < next - 0.05f) return;
 
             var world = terrain.World;
             float3 direction = math.normalize((float3)request.direction);
-            if (!world.Raycast(request.origin, direction, tool.range, out var hit)) return;
+            if (!world.Raycast(request.origin, direction, tool.range + (slam ? 1.5f : 0f), out var hit)) return;
 
             bool carries = !IgnoreCargo && request.toolId != DoomToolId;
             var cargo = Load(request.playerId, request.toolId);
@@ -358,9 +378,10 @@ namespace BDY
                 Refused?.Invoke(cargo);
                 return;
             }
-            nextAllowed[request.playerId] = math.max(next, now - 0.05f) + tool.Interval(levels);
+            nextAllowed[request.playerId] = math.max(next, now - 0.05f) + Interval(request.playerId, request.toolId);
+            if (slam) slammed.Add(request.playerId);
 
-            float volume = tool.VolumePerHit(levels);
+            float volume = tool.VolumePerHit(levels) * MasteryBoost(request.playerId, request.toolId, request.charge, slam);
             if (carries) volume = math.min(volume, (float)cargo.Free);
             float depth = math.pow(volume * 3f / (2f * math.PI), 1f / 3f) * 0.3f;
             double removed = world.Dig(hit + direction * depth, direction, tool.shapeAxes, tool.shapeExponent,
@@ -371,6 +392,8 @@ namespace BDY
                 double kept = BreakOff(request.playerId, removed, ref share, hit, direction);
                 cargo.Add(kept, share);
             }
+
+            Fling(request.playerId, request.toolId, hit, direction);
 
             Dug?.Invoke(new DigResult
             {

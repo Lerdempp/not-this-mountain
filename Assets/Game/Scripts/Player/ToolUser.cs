@@ -17,7 +17,7 @@ namespace BDY
         InputAction[] select;
         Transform model;
         public Transform Model => model;
-        float nextSwing, swing;
+        float nextSwing, swing, charge;
         int lastTool;
         UpgradeLevels shown;
 
@@ -40,6 +40,7 @@ namespace BDY
                 select[i] = new InputAction("Alet " + (i + 1), binding: "<Keyboard>/" + (i + 1));
                 select[i].Enable();
             }
+            authority.Dug += OnDug;
             Equip(0);
         }
 
@@ -50,6 +51,15 @@ namespace BDY
             if (model != null) Destroy(model.gameObject);
             shown = authority.Levels(0, toolId);
             model = BuildModel(authority.Tool(toolId).visual, shown);
+            charge = 0;
+            var visual = authority.Tool(toolId).visual;
+            if ((visual == ToolVisual.Hand || visual == ToolVisual.Spoon) && authority.Mastered(0, toolId))
+            {
+                // İki elle / çift kaşık: aynısından solda bir tane daha.
+                var second = BuildModel(visual, shown);
+                second.SetParent(model, false);
+                second.localPosition = new Vector3(-0.56f, 0, 0);
+            }
         }
 
         void Update()
@@ -73,22 +83,43 @@ namespace BDY
             var levels = authority.Levels(0, ToolId);
             bool busy = authority.HandsBusy(0);
             model.gameObject.SetActive(!busy);
-            if (!busy && (AutoDig || (locked && dig.IsPressed())) && Time.time >= nextSwing)
+            bool mastered = authority.Mastered(0, ToolId);
+            bool held = !busy && (AutoDig || (locked && dig.IsPressed()));
+            if (mastered && tool.visual == ToolVisual.DoomShovel && !AutoDig)
             {
-                nextSwing = Mathf.Max(nextSwing, Time.time - 0.05f) + tool.Interval(levels);
-                swing = 1f;
-                var eye = player.Eye.transform;
-                authority.Submit(new DigRequest { playerId = 0, toolId = ToolId, origin = eye.position, direction = eye.forward });
+                // Basılı tutunca dolar, bırakınca vurur.
+                if (held) charge = Mathf.Min(1f, charge + Time.deltaTime / tool.chargeTime);
+                else if (charge > 0 && !busy && Time.time >= nextSwing) Swing(charge);
+                if (busy) charge = 0;
             }
-            Animate(tool.Interval(levels));
+            else if (held && (Time.time >= nextSwing || authority.CanSlam(0, ToolId))) Swing(0f);
+            Animate(authority.Interval(0, ToolId));
+        }
+
+        void Swing(float power)
+        {
+            nextSwing = Mathf.Max(nextSwing, Time.time - 0.05f) + authority.Interval(0, ToolId);
+            swing = 1f;
+            charge = 0;
+            var eye = player.Eye.transform;
+            authority.Submit(new DigRequest { playerId = 0, toolId = ToolId, origin = eye.position, direction = eye.forward, charge = power });
+        }
+
+        /// <summary>Roketli kürek ustalığı: her vuruşta ileri atılır.</summary>
+        void OnDug(DigResult r)
+        {
+            if (r.request.playerId != 0 || r.tool.visual != ToolVisual.RocketShovel || !authority.Mastered(0, r.request.toolId)) return;
+            var forward = r.request.direction;
+            forward.y = 0;
+            player.Dash(forward.normalized * r.tool.dashSpeed);
         }
 
         void Animate(float interval)
         {
             swing = Mathf.MoveTowards(swing, 0, Time.deltaTime / (interval * 0.9f));
             float arc = Mathf.Sin(swing * Mathf.PI);
-            model.localPosition = new Vector3(0.28f, -0.28f + arc * 0.05f, 0.5f + arc * 0.18f);
-            model.localRotation = Quaternion.Euler(arc * 35f, -8f, 0);
+            model.localPosition = new Vector3(0.28f, -0.28f + arc * 0.05f + charge * 0.12f, 0.5f + arc * 0.18f - charge * 0.2f);
+            model.localRotation = Quaternion.Euler(arc * 35f - charge * 50f, -8f, 0);
         }
 
         /// <summary>Genişlik başı büyütür, Hız sapa kırmızı bant ekler, Güç başı altın rengine döndürür.</summary>
@@ -96,7 +127,7 @@ namespace BDY
         {
             var root = new GameObject("Alet").transform;
             root.SetParent(player.Eye.transform, false);
-            float wide = visual == ToolVisual.DoomShovel ? 1f : 1f + 0.1f * levels.width;
+            float wide = 1f + (visual == ToolVisual.DoomShovel ? 0.04f : 0.1f) * levels.width;
             float strength = levels.power / (float)ToolDefinition.MaxLevel;
             var skin = config.skinMaterial;
             var head = visual == ToolVisual.Hand
@@ -123,12 +154,18 @@ namespace BDY
                         Part(root, PrimitiveType.Cube, new Vector3(0, 0, -0.01f + i * 0.02f), new Vector3(0.024f, 0.014f, 0.008f), band);
                     break;
                 default:
-                    float size = (visual == ToolVisual.DoomShovel ? 2.6f : 1f) * wide;
+                    float size = HeadSize(visual) * wide;
                     Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.05f), new Vector3(0.035f, 0.035f, 0.55f), config.woodMaterial);
                     Part(root, PrimitiveType.Cube, new Vector3(0, -0.005f, 0.42f), new Vector3(0.17f, 0.018f, 0.2f) * size, head);
                     Part(root, PrimitiveType.Cube, new Vector3(0, -0.02f, -0.1f), new Vector3(0.08f, 0.07f, 0.09f), skin);
                     for (int i = 0; i < levels.speed; i++)
                         Part(root, PrimitiveType.Cube, new Vector3(0, 0, 0.02f + i * 0.05f), new Vector3(0.042f, 0.042f, 0.018f), band);
+                    if (visual == ToolVisual.RocketShovel)
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            var rocket = Part(root, PrimitiveType.Cylinder, new Vector3(side * 0.075f, 0.005f, 0.25f), new Vector3(0.045f, 0.09f, 0.045f), band);
+                            rocket.localRotation = Quaternion.Euler(90f, 0, 0);
+                        }
                     break;
             }
             return root;
@@ -147,7 +184,11 @@ namespace BDY
             return material;
         }
 
-        static void Part(Transform root, PrimitiveType type, Vector3 position, Vector3 scale, Material material)
+        public static float HeadSize(ToolVisual visual) =>
+            visual == ToolVisual.DoomShovel ? 2.6f : visual == ToolVisual.GiantShovel ? 1.9f :
+            visual == ToolVisual.RocketShovel ? 1.4f : visual == ToolVisual.SteelShovel ? 1.2f : 1f;
+
+        static Transform Part(Transform root, PrimitiveType type, Vector3 position, Vector3 scale, Material material)
         {
             var part = GameObject.CreatePrimitive(type);
             Destroy(part.GetComponent<Collider>());
@@ -157,6 +198,7 @@ namespace BDY
             var renderer = part.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return part.transform;
         }
     }
 }

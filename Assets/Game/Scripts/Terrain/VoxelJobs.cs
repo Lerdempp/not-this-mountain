@@ -56,7 +56,16 @@ namespace BDY
         {
             float3 d = p - center;
             float3 q = math.abs(new float3(math.dot(d, right), math.dot(d, up), math.dot(d, forward))) / (axes * radius);
-            float t = math.pow(math.pow(q.x, exponent) + math.pow(q.y, exponent) + math.pow(q.z, exponent), 1f / exponent);
+            if (math.cmax(q) >= 1f) return -1;
+            // Yaygın iki şekil üs almadan hesaplanır; büyük vuruşta milyonlarca voxel gezilir.
+            float t;
+            if (exponent == 2f) t = math.length(q);
+            else if (exponent == 4f)
+            {
+                float3 s = q * q;
+                t = math.sqrt(math.sqrt(math.dot(s, s)));
+            }
+            else t = math.pow(math.pow(q.x, exponent) + math.pow(q.y, exponent) + math.pow(q.z, exponent), 1f / exponent);
             return t < 1f ? (int)(t * Buckets) : -1;
         }
     }
@@ -113,6 +122,7 @@ namespace BDY
             ulong* wake = (ulong*)wakes.GetUnsafePtr() + n * WakeMap.Slots;
             UnsafeUtility.MemClear(wake, WakeMap.Slots * sizeof(ulong));
             float carry = 0.5f;
+            int3 marked = int.MinValue, markedHigh = int.MinValue;
             for (int y = a.y; y <= b.y; y++)
             for (int z = a.z; z <= b.z; z++)
             for (int x = a.x; x <= b.x; x++)
@@ -133,7 +143,13 @@ namespace BDY
                 h.fill[i] = (byte)(f - take);
                 sum += take;
                 if (h.mat[i] == VoxelMaterial.Rock) rock += take;
-                WakeMap.Mark(wake, new int3(x, y, z));
+                // Uyanacak bloklar aynıysa yeniden işaretleme.
+                var local = new int3(x, y, z);
+                int3 low = (local - 2) >> 3, high = (local + 2) >> 3;
+                if (math.all(low == marked) && math.all(high == markedHigh)) continue;
+                marked = low;
+                markedHigh = high;
+                WakeMap.Mark(wake, local);
             }
             removed[n] = sum;
             removedRock[n] = rock;

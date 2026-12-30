@@ -81,11 +81,12 @@ namespace BDY
                 if (game.Authority.Owns(0, i))
                 tools += (i == game.User.ToolId ? $"<b>[{i + 1} {game.Config.tools[i].displayName}]</b>  " : $"{i + 1} {game.Config.tools[i].displayName}  ");
             if (game.User.ToolId == GameAuthority.DoomToolId) tools += $"<b>[{tool.displayName}]</b>";
+            if (game.Authority.Mastered(0, game.User.ToolId)) tools += $"  ★ {tool.masteryName}";
             Shadowed(new Rect(16, Screen.height - 34, Screen.width, 30), tools, small);
 
             Shadowed(new Rect(16, 12, 460, 220),
-                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q bırak · Tab katalog\n1/2/3 alet · Esc imleç\n" +
-                "K test küreği (geçici) · V voxel boyutu\nR her şeyi sıfırla · F1 ölçümler · F2 test parası", small);
+                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q bırak · Tab katalog\n1-7 alet · Esc imleç\n" +
+                "K test küreği (geçici) · V voxel boyutu\nR her şeyi sıfırla · F1 ölçümler · F2 para · F3 tüm ustalıklar", small);
 
             if (Cursor.lockState != CursorLockMode.Locked && !game.Catalog.Open)
                 Shadowed(new Rect(0, Screen.height / 2f + 30, Screen.width, 50), "Başlamak için tıkla", big);

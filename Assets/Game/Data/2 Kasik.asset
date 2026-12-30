@@ -29,3 +29,6 @@ MonoBehaviour:
   price: 0
   upgradePrice: 20
   upgradeGrowth: 1.6
+  masteryName: Çift kaşık
+  masteryInterval: 0.5
+  masteryVolume: 1
