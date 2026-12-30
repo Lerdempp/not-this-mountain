@@ -47,6 +47,10 @@ namespace BDY
         public event Action Simulating;
         public event Action<List<float4>> FlowTicked;
         public event Action<List<SandDrop>> FallTicked;
+        /// <summary>Kaya araziden koptu; arazinin mesh'i ve collider'ı yenilendikten sonra çağrılır.</summary>
+        public event Action<List<DetachedRock>> RocksDetached;
+        /// <summary>Kamera dışında collider'ı güncel tutulacak yerler (yuvarlanan kayaların çevresi).</summary>
+        public Func<Vector3, bool> AlsoNear;
         public int Triangles { get; private set; }
 
         readonly Dictionary<int, ChunkView> views = new Dictionary<int, ChunkView>();
@@ -130,6 +134,14 @@ namespace BDY
 
             Simulating?.Invoke();
 
+            if (World.fallen.Count > 0)
+            {
+                // Eski collider kayanın yerini hâlâ dolu sanır; kaya sahneye konmadan yenilenir.
+                MeshEverything();
+                RocksDetached?.Invoke(World.fallen);
+                World.fallen.Clear();
+            }
+
             // Komşu chunk'ların bir kısmı yeni, bir kısmı eski görünürse arada yarık açılır. Bu yüzden
             // değişenler karelere yayılarak hazırlanır, hepsi birden gösterilir; bu sırada kum bekler.
             flowRemeshClock += Time.deltaTime;
@@ -200,7 +212,8 @@ namespace BDY
             var camera = Camera.main;
             if (camera == null) return true;
             float range = ColliderRange + World.access.voxel * VoxelAccess.Size * 0.87f;
-            return (camera.transform.position - view.center).sqrMagnitude < range * range;
+            return (camera.transform.position - view.center).sqrMagnitude < range * range ||
+                   AlsoNear != null && AlsoNear(view.center);
         }
 
         /// <summary>Biten mesh işini yedek mesh'lere yazar; gösterme Show'da, hepsi hazır olunca yapılır.</summary>

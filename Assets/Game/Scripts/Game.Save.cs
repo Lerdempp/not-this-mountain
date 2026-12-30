@@ -9,8 +9,8 @@ namespace BDY
     {
         /// <summary>Testler ve ölçüm koşusu oyuncunun kaydına dokunmaz.</summary>
         public static bool SaveEnabled = true;
-        // 2: kaşık hediyesi kalktı, satış toplamı artık yazılmıyor. 3: tepe sırtlı oldu.
-        const int SaveMagic = 0x42445931, SaveVersion = 3;
+        // 2: kaşık hediyesi kalktı, satış toplamı artık yazılmıyor. 3: tepe sırtlı oldu. 4: kopmuş kayalar.
+        const int SaveMagic = 0x42445931, SaveVersion = 4;
         const float AutoSaveSeconds = 60f;
 
         float nextSave;

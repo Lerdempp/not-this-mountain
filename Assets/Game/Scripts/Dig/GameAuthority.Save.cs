@@ -51,6 +51,8 @@ namespace BDY
                 writer.Write(box.containerId);
                 Write(writer, box.position);
             }
+
+            WriteBoulders(writer);
         }
 
         public void Read(BinaryReader reader, int version)
@@ -103,6 +105,8 @@ namespace BDY
                     position = ReadVector(reader),
                     landTime = Time.time,
                 });
+
+            if (version >= 4) ReadBoulders(reader);
         }
 
         static void Write(BinaryWriter writer, Cargo cargo)

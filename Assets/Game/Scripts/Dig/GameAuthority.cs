@@ -131,6 +131,7 @@ namespace BDY
             shop = new Shop(config.tools, chain);
             Bucket = new Cargo();
             terrain.Simulating += Process;
+            InitBoulders();
         }
 
         public ToolDefinition Tool(int toolId) =>
@@ -238,6 +239,7 @@ namespace BDY
             upgrades.Clear();
             Deliveries.Clear();
             ResetCarry();
+            ResetBoulders();
             shop.Reset();
         }
 
@@ -251,6 +253,7 @@ namespace BDY
             while (digs.Count > 0) Execute(digs.Dequeue());
             if (BucketOnGround) Settle();
             ProcessCarry();
+            UpdateBoulders();
             CheckBurial(0);
         }
 
@@ -363,7 +366,13 @@ namespace BDY
 
             var world = terrain.World;
             float3 direction = math.normalize((float3)request.direction);
-            if (!world.Raycast(request.origin, direction, tool.range + (slam ? 1.5f : 0f), out var hit)) return;
+            float range = tool.range + (slam ? 1.5f : 0f);
+            bool ground = world.Raycast(request.origin, direction, range, out var hit);
+            // Kopmuş kaya araziden öndeyse vuruş ona gider.
+            var boulder = AimedBoulder(request.origin, (Vector3)direction,
+                ground ? math.distance((float3)request.origin, hit) : range, out var onBoulder);
+            if (boulder != null) hit = onBoulder;
+            else if (!ground) return;
 
             bool carries = !IgnoreCargo && request.toolId != DoomToolId;
             var cargo = Load(request.playerId, request.toolId);
@@ -378,8 +387,11 @@ namespace BDY
             float volume = tool.VolumePerHit(levels) * MasteryBoost(request.playerId, request.toolId, request.charge, slam);
             if (carries) volume = math.min(volume, (float)cargo.Free);
             float depth = math.pow(volume * 3f / (2f * math.PI), 1f / 3f) * 0.3f;
-            double removed = world.Dig(hit + direction * depth, direction, tool.shapeAxes, tool.shapeExponent,
-                volume, tool.RockFactor(levels), out float rockShare);
+            float rockShare = 1f;
+            double removed = boulder != null
+                ? ChipBoulder(boulder, hit, volume * tool.RockFactor(levels))
+                : world.Dig(hit + direction * depth, direction, tool.shapeAxes, tool.shapeExponent,
+                    volume, tool.RockFactor(levels), out rockShare);
             if (carries)
             {
                 float share = rockShare;

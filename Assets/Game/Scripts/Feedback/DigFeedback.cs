@@ -23,6 +23,7 @@ namespace BDY
             authority.Dug += OnDug;
             terrain.FlowTicked += OnFlow;
             terrain.FallTicked += OnFall;
+            authority.RockHit += OnRockHit;
 
             dust = Particles("Toz", config.dustMaterial, null, -0.05f, 1.4f);
             debris = Particles("Kırıntı", config.debrisMaterial, Pebble(), 1.4f, 0.7f);
@@ -108,6 +109,26 @@ namespace BDY
             return mesh;
         }
 
+        /// <summary>İri kaya çarptı: gümbürtü ve toz; uzaktaki az duyulur.</summary>
+        void OnRockHit(Vector3 point, float speed)
+        {
+            float near = Mathf.Clamp01(1f - Vector3.Distance(player.transform.position, point) / 60f);
+            float force = Mathf.Clamp01(speed / 12f);
+            hits.pitch = UnityEngine.Random.Range(0.45f, 0.6f);
+            hits.PlayOneShot(clink, near * (0.3f + force * 0.7f));
+            player.Shake(near * force);
+            var color = config.sand.color;
+            var p = new ParticleSystem.EmitParams();
+            for (int i = 0; i < 4 + (int)(force * 10); i++)
+            {
+                p.position = point + UnityEngine.Random.insideUnitSphere * 0.8f;
+                p.velocity = (Vector3.up + UnityEngine.Random.insideUnitSphere * 1.5f) * (0.5f + force);
+                p.startSize = UnityEngine.Random.Range(0.6f, 1.6f);
+                p.startColor = new Color(color.r, color.g, color.b, 0.3f);
+                dust.Emit(p, 1);
+            }
+        }
+
         /// <summary>Asılı kumdan kopup yığına dökülen tanecikler.</summary>
         void OnFall(List<SandDrop> drops)
         {
@@ -121,7 +142,7 @@ namespace BDY
                 float life = Mathf.Clamp(Mathf.Sqrt(2f * d.drop / (9.81f * 1.4f)), 0.15f, 1.2f);
                 for (int k = 0; k < 4; k++)
                     Grain((Vector3)d.from + UnityEngine.Random.insideUnitSphere * 0.12f,
-                          Vector3.down * UnityEngine.Random.Range(0.2f, 1.2f) + UnityEngine.Random.insideUnitSphere * 0.25f,
+                          Vector3.down * UnityEngine.Random.Range(1f, 2.5f) + UnityEngine.Random.insideUnitSphere * 0.25f,
                           0.04f, color, life);
                 if (i % 6 != 0) continue;
                 p.position = (Vector3)d.from + Vector3.down * d.drop;

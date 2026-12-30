@@ -19,7 +19,7 @@ namespace BDY
         const int Headroom = 24;                // bir adımda yüzeyin değişebileceğinden bol pay (voxel)
         public const float StepSeconds = 1f / 60f;
         // Asılı kumun dökülmesi: sütun başına hız (m/sn) ve asılı kum çoksa hızlanma (1/sn).
-        const float FallSpeed = 0.9f, FallGain = 0.6f;
+        const float FallSpeed = 3f, FallGain = 2.5f;
 
         /// <summary>Kumu hareket eden karolar (chunk'ın x,z'si).</summary>
         public readonly HashSet<int> active = new HashSet<int>();

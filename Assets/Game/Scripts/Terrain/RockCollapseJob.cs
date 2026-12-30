@@ -7,7 +7,8 @@ namespace BDY
 {
     /// <summary>
     /// Kaya, kaya üzerinden zemine (ya da derindeki dolu chunk'lara) bağlıysa sağlamdır. Bağlı değilse
-    /// alt yüzünün bir kısmı dolu malzemeye oturmalıdır; o da yoksa tamamı aynı hacimde moloza döner.
+    /// alt yüzünün bir kısmı dolu malzemeye oturmalıdır; o da yoksa tek parça olarak araziden çıkarılır.
+    /// Taş sayılmayacak kadar küçük kırıntılar moloz olup dökülür.
     /// </summary>
     [BurstCompile]
     public unsafe struct RockCollapseJob : IJob
@@ -17,8 +18,13 @@ namespace BDY
         public VoxelAccess voxels;
         [ReadOnly] public NativeArray<int3x2> regions;
         public float support;
-        /// <summary>Moloza dönen voxellerin chunk'ları.</summary>
+        public int smallest;              // bundan küçük kütle kaya objesi olmaz (voxel)
+        /// <summary>Voxelleri değişen chunk'lar.</summary>
         public NativeList<int> changed;
+        /// <summary>Kopan kütlelerin voxelleri; ends her kütlenin bittiği sırayı tutar.</summary>
+        public NativeList<int3> cells;
+        public NativeList<byte> fills;
+        public NativeList<int> ends;
 
         public void Execute()
         {
@@ -46,7 +52,7 @@ namespace BDY
                         var g = first + new int3(x, y, z);
                         // Her kütlenin en az bir alt yüzü vardır; aramaya yalnız oradan başlanır.
                         if (IsRock(g - new int3(0, 1, 0)) || seen.ContainsKey(Key(g))) continue;
-                        if (Floats(g, ++id, seen, stack, body)) Crumble(body);
+                        if (Floats(g, ++id, seen, stack, body)) Remove(body);
                     }
                 }
             }
@@ -120,15 +126,26 @@ namespace BDY
             return held < support * faces;
         }
 
-        void Crumble(NativeList<int3> body)
+        void Remove(NativeList<int3> body)
         {
+            bool stone = body.Length >= smallest;
             for (int n = 0; n < body.Length; n++)
             {
                 var g = body[n];
                 int ci = voxels.ChunkIndex(g >> 5);
-                voxels.chunks[ci].mat[VoxelAccess.Local(g.x & 31, g.y & 31, g.z & 31)] = VoxelMaterial.Rubble;
+                var h = voxels.chunks[ci];
+                int i = VoxelAccess.Local(g.x & 31, g.y & 31, g.z & 31);
+                if (stone)
+                {
+                    cells.Add(g);
+                    fills.Add(h.fill[i]);
+                    h.fill[i] = 0;
+                    h.mat[i] = VoxelMaterial.Sand;
+                }
+                else h.mat[i] = VoxelMaterial.Rubble;
                 if (!changed.Contains(ci)) changed.Add(ci);
             }
+            if (stone) ends.Add(cells.Length);
         }
     }
 }

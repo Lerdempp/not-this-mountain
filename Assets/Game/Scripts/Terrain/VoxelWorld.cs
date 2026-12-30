@@ -295,7 +295,7 @@ namespace BDY
             return false;
         }
 
-        /// <summary>Korunum denetimi: ilk miktar - kaldırılan - kalan. Sıfır olmalıdır.</summary>
+        /// <summary>Korunum denetimi: ilk miktar - kaldırılan - kopmuş kaya - kalan. Sıfır olmalıdır.</summary>
         public long ConservationError()
         {
             CompleteSand();
@@ -307,7 +307,7 @@ namespace BDY
                 else if (h.state == ChunkState.Stored)
                     for (int i = 0; i < VoxelAccess.Volume; i++) remaining += h.fill[i];
             }
-            return InitialUnits - RemovedUnits - remaining;
+            return InitialUnits - RemovedUnits - DetachedUnits - remaining;
         }
 
         public void Dispose()

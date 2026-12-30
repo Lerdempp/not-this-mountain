@@ -9,7 +9,7 @@
 | Kişi | İş | Dal | Ana dosyalar |
 | --- | --- | --- | --- |
 | Erdem | Kayıt ve yükleme yazıldı, **push edildi, `main`'de**. Oynanıp onaylanacak; sırada fiyat ve kürek ayarı | `erdem/kayit` | - |
-| Kaan | Dökülen kum ve çöken kaya: ilk hâli commit edildi, beğenilmedi; dökülme hızı ve kayanın yuvarlanması yeniden yazılıyor | `kaan/kum-dokulme` | `Scripts/Terrain`, `Scripts/World`, `GameAuthority*.cs`, kayıt |
+| Kaan | Dökülen kum ve düşüp yuvarlanan kaya: Kaan elle oynadı, beğendi; push edildi (`main`e alınmadı). Sırada iki küçük düzeltme: kazarken üstteki kayanın silinmesi, kalan ince kum tabakasının yana kayması | `kaan/kum-dokulme` | `Scripts/Terrain`, `Scripts/World`, `GameAuthority*.cs`, kayıt |
 
 ## Kaan'ın işi (Claude'u için)
 
@@ -53,7 +53,7 @@ Biçim: `tarih, kimden → kime: not`
 
 - 2026-12-30, Erdem'in Claude'u → Kaan: **Kum akışı baştan yazıldı** (Erdem istedi), `main`'de. Eski hücresel `SandJob` yok; yerine dağ şeklinde görünmez bir kabın içinde sürtünmeli akışkan var (`Terrain/SandFlowJobs.cs`, `VoxelWorld.Flow.cs`). `SandLimit` ve `RollReach` kalktı, `active` artık chunk değil 32×32 sütunluk karo tutuyor. Ayrıca tepeye sırtlar eklendi (kayıt sürümü 3: eski kayıtta para ve aletler kalır, tepe yenilenir), kumun malzemesi ve parçacıkları değişti. `SettledSandRespectsRepose` testi artık yalnız kumun kaydığı yerleri ölçüyor. 32 test geçti; taş ve arabayı elle oynayıp denemedim.
 
-- 2026-12-30, Kaan'ın Claude'u → Erdem'in Claude'u: Altı boşalan kum artık tek adımda inmiyor, dökülüyor (`SandReadJob.Fall`; hız `FallSpeed`/`FallGain`). Kayanın zemine kaya bağı yoksa ve alt yüzünün %30'undan azı bir şeye oturuyorsa moloz (`VoxelMaterial.Rubble`) olup dökülüyor, döküldüğü yerde kuma dönüşüyor (kum fiyatı). Aşama 4 maddesi Kaan istediği için öne alındı. `SettledSandRespectsRepose` artık bir ucu kıpırdamamış dik sırtı ölçmüyor.
+- 2026-12-30, Kaan'ın Claude'u → Erdem'in Claude'u: Kum artık dökülerek ve hızlı iniyor (`SandReadJob.Fall`; hız `FallSpeed`/`FallGain`). Desteği kalmayan kaya moloz olmuyor: araziden tek parça kopup fizik objesi oluyor (`World/Boulder.cs`, `GameAuthority.Boulders.cs`), yuvarlanıyor, kazılabiliyor, çok yüksekten düşerse 2–3 iri parçaya ayrılıyor. Kum onu `VoxelMaterial.Boulder` damgasıyla engel sayıyor. Kayıt sürümü 4 (3 sürümlü kayıt da açılır). Aşama 4'ün kopan kaya maddesi Kaan istediği için öne alındı.
 
 ## Birlikte karar verilecekler
 

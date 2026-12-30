@@ -29,10 +29,11 @@ Shader "BDY/VoxelTerrain"
             CBUFFER_START(UnityPerMaterial)
                 half4 _SandColor;
                 half4 _RockColor;
+                float _Local;   // 1: desen objeyle birlikte döner (kopmuş kaya)
             CBUFFER_END
 
             struct Attributes { float4 position : POSITION; float3 normal : NORMAL; half4 color : COLOR; };
-            struct Varyings { float4 position : SV_POSITION; float3 world : TEXCOORD0; float3 normal : TEXCOORD1; half4 color : COLOR; };
+            struct Varyings { float4 position : SV_POSITION; float3 world : TEXCOORD0; float3 normal : TEXCOORD1; float3 at : TEXCOORD2; float3 facing : TEXCOORD3; half4 color : COLOR; };
 
             float Hash(float3 p)
             {
@@ -55,6 +56,8 @@ Shader "BDY/VoxelTerrain"
                 o.world = TransformObjectToWorld(v.position.xyz);
                 o.position = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(v.normal);
+                o.at = _Local > 0.5 ? v.position.xyz : o.world;
+                o.facing = _Local > 0.5 ? v.normal : o.normal;
                 o.color = v.color;
                 return o;
             }
@@ -67,9 +70,10 @@ Shader "BDY/VoxelTerrain"
                 half rock = smoothstep(0.3, 0.7, i.color.r);
 
                 // Tane dokusu üç eksenden yansıtılır ki dik duvarlarda uzamasın.
-                float3 w = pow(abs(n), 4.0);
+                float3 face = normalize(i.facing);
+                float3 w = pow(abs(face), 4.0);
                 w /= w.x + w.y + w.z;
-                float3 p = i.world * 0.7;   // döşeme yaklaşık 1,4 m
+                float3 p = i.at * 0.7;   // döşeme yaklaşık 1,4 m
                 half3 sx = SAMPLE_TEXTURE2D(_SandDetail, sampler_SandDetail, p.zy).rgb;
                 half3 sy = SAMPLE_TEXTURE2D(_SandDetail, sampler_SandDetail, p.xz).rgb;
                 half3 sz = SAMPLE_TEXTURE2D(_SandDetail, sampler_SandDetail, p.xy).rgb;
@@ -85,11 +89,12 @@ Shader "BDY/VoxelTerrain"
                 float ripple = sin(phase);
                 slope += float3(0.83, 0.0, 0.56) * (cos(phase) * 0.22 * calm);
 
+                if (_Local > 0.5) slope = TransformObjectToWorldDir(slope, false);
                 float3 bumped = normalize(n - slope * lerp(0.9, 1.8, rock));
 
                 // Geniş, yumuşak ton farkları ve kayada katman çizgileri.
-                float patches = ValueNoise(i.world * 0.3) - 0.5;
-                float layers = ValueNoise(float3(0.0, i.world.y * 2.3, 0.0)) - 0.5;
+                float patches = ValueNoise(i.at * 0.3) - 0.5;
+                float layers = ValueNoise(float3(0.0, i.at.y * 2.3, 0.0)) - 0.5;
                 half3 sand = _SandColor.rgb * (1.0 + patches * 0.2 + layers * 0.08 + ripple * 0.035 * calm);
                 half3 stone = _RockColor.rgb * (1.0 + patches * 0.3 + layers * 0.35);
                 half3 albedo = lerp(sand, stone, rock) * (1.0 + grain * lerp(0.55, 0.8, rock));

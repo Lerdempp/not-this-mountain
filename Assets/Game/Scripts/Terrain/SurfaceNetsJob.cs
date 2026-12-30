@@ -71,7 +71,7 @@ namespace BDY
                 {
                     int s = S(cell + new int3(i & 1, (i >> 1) & 1, (i >> 2) & 1));
                     corner[i] = fill[s];
-                    if (fill[s] >= 128) { inside |= 1 << i; solid++; if (mat[s] != VoxelMaterial.Sand) rock++; }
+                    if (fill[s] >= 128) { inside |= 1 << i; solid++; if (mat[s] == VoxelMaterial.Rock || mat[s] == VoxelMaterial.Rubble) rock++; }
                 }
                 if (inside == 0 || inside == 255) continue;
 
@@ -214,7 +214,8 @@ namespace BDY
                         for (int k = math.max(y - gap, 0); k < math.min(y, P); k++)
                         {
                             var centre = voxels.origin + ((float3)(first + new int3(x, k, z)) + 0.5f) * voxels.voxel;
-                            if (math.distancesq(centre, eye) > KeepOpen * KeepOpen) fill[S(new int3(x, k, z))] = 192;
+                            // Kaya objesinin yeri doldurulmaz: collider içinden geçmesin.
+                            if (mat[S(new int3(x, k, z))] != VoxelMaterial.Boulder && math.distancesq(centre, eye) > KeepOpen * KeepOpen) fill[S(new int3(x, k, z))] = 192;
                         }
                     floor = true;
                     gap = 0;

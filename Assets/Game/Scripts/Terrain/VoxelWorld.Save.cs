@@ -53,6 +53,9 @@ namespace BDY
                 var h = chunks[ci];
                 fixed (byte* from = fill) UnsafeUtility.MemCpy(h.fill, from, VoxelAccess.Volume);
                 fixed (byte* from = mat) UnsafeUtility.MemCpy(h.mat, from, VoxelAccess.Volume);
+                // Kaya objelerinin işareti onlar yüklenince yeniden konur.
+                for (int i = 0; i < VoxelAccess.Volume; i++)
+                    if (h.mat[i] == VoxelMaterial.Boulder) h.mat[i] = VoxelMaterial.Sand;
                 modified.Add(ci);
                 dirty.Add(ci);
                 // Kayarken kaydedildiyse kum kaldığı yerden akar; durgunsa hemen geri uyur.

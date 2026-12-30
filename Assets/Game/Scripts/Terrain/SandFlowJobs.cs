@@ -105,8 +105,8 @@ namespace BDY
                         int at = VoxelAccess.Local(column.x & 31, y & 31, column.y & 31);
                         fill = h.fill[at];
                         mat = h.mat[at];
-                        // Moloz kum gibi dökülür; yalnız sağlam kaya engeldir.
-                        barrier = fill > 0 && mat == VoxelMaterial.Rock;
+                        // Moloz kum gibi dökülür; sağlam kaya ve kaya objesinin yeri engeldir.
+                        barrier = mat == VoxelMaterial.Boulder || fill > 0 && mat == VoxelMaterial.Rock;
                     }
                     else barrier = h.state == ChunkState.Solid;
                 }
@@ -171,8 +171,8 @@ namespace BDY
                 return false;
             }
 
-            float jitter = 1f + 0.8f * noise.snoise(new float3(column.x * 0.3f, column.y * 0.3f, phase));
-            int amount = math.min(hanging, (int)math.ceil((speed + gain * hanging) * seconds * math.max(jitter, 0.15f)));
+            float jitter = 1f + 0.4f * noise.snoise(new float3(column.x * 0.3f, column.y * 0.3f, phase));
+            int amount = math.min(hanging, (int)math.ceil((speed + gain * hanging) * seconds * math.max(jitter, 0.6f)));
             int fromTop = amount * 2 / 5;
 
             int detach = -1;

@@ -133,6 +133,18 @@ namespace BDY.Tests
             Assert.That(world.ConservationError(), Is.Zero);
         }
 
+        [Test]
+        public void PouringIsQuick()
+        {
+            var hollow = Surface(12f, 34f) - new float3(0, 2.5f, 0);
+            Dig(hollow, 8f);
+            int ticks = 0;
+            float before = 0;
+            for (; ticks < 45; ticks++) world.TickSand();
+            before = world.Density(hollow);
+            Assert.That(before, Is.GreaterThanOrEqualTo(0.5f), "0,75 saniyede oyuk dolmuş olmalı");
+        }
+
         int RockVoxels(int rock, byte material = VoxelMaterial.Rock)
         {
             world.hill.Rock(rock, out var center, out var radius);
@@ -164,7 +176,7 @@ namespace BDY.Tests
         }
 
         [Test]
-        public void UndercutRockCrumblesAndFalls()
+        public void UndercutRockBreaksFreeWhole()
         {
             // 3 numaralı kaya gömülüdür; altına tabanından geniş, basık bir oyuk açılır.
             world.hill.Rock(3, out var center, out var radius);
@@ -174,8 +186,18 @@ namespace BDY.Tests
             // Aşağı bakan fırçada eksenler: x, z, düşey.
             world.Dig(under, new float3(0, -1, 0), new float3(1.6f, 1.4f, 0.5f), 2f, 500f, 1f, out _);
 
-            Assert.That(Settle(3000), Is.LessThan(3000), "moloz durulmalı");
+            Assert.That(Settle(3000), Is.LessThan(3000), "kum durulmalı");
             Assert.That(RockVoxels(3), Is.LessThan(before / 20), "havada kaya kalmamalı");
+            Assert.That(world.fallen.Count, Is.GreaterThan(0), "kaya obje olarak kopmalı");
+            Assert.That(RockVoxels(3, VoxelMaterial.Rubble), Is.LessThan(before / 20), "kaya kum gibi ufalanmamalı");
+            long kept = 0;
+            foreach (var rock in world.fallen)
+            {
+                kept += rock.grid.Units();
+                rock.grid.Dispose();
+            }
+            Assert.That(kept, Is.EqualTo(world.DetachedUnits));
+            Assert.That(kept * world.UnitVolume, Is.GreaterThan(20.0), "iri parça kalmalı");
             Assert.That(world.ConservationError(), Is.Zero);
         }
 
