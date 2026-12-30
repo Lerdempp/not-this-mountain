@@ -23,6 +23,14 @@ namespace BDY
         [Tooltip("Satış noktasının yanında duran el arabası")]
         public ContainerDefinition wheelbarrow;
 
+        [Header("Büyük taşlar")]
+        [Tooltip("Kazılan kayanın taş olarak kopan payı")]
+        [Range(0f, 1f)] public float stoneShare = 0.5f;
+        [Tooltip("Bir taşın en az ve en çok hacmi (m³)")]
+        public Vector2 stoneVolume = new Vector2(0.05f, 0.18f);
+        [Tooltip("Aynı anda dünyada durabilecek taş sayısı")]
+        public int maxStones = 40;
+
         [Header("Geçici performans testi (K tuşu)")]
         public ToolDefinition doomShovelTest;
 

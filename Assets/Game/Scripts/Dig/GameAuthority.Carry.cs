@@ -11,8 +11,8 @@ namespace BDY
         public readonly Cargo cargo = new Cargo { Name = "Yığın" };
     }
 
-    /// <summary>E tuşunun el arabası ve yığınlarla yapacağı iş.</summary>
-    public enum CarryUse { None, Sell, Stand, Scoop, Pour, Transfer, Grab }
+    /// <summary>E tuşunun el arabası, yığın ve taşlarla yapacağı iş.</summary>
+    public enum CarryUse { None, Sell, Stand, Scoop, Pour, Transfer, Grab, TakeStone, StowStone }
 
     /// <summary>El arabası ve saçılan yük.</summary>
     public partial class GameAuthority
@@ -30,7 +30,7 @@ namespace BDY
 
         public bool Pushing(int playerId) => Barrow != null && Barrow.Holder == playerId;
         /// <summary>İki el de dolu: kazılamaz, kap alınamaz.</summary>
-        public bool HandsBusy(int playerId) => Pushing(playerId);
+        public bool HandsBusy(int playerId) => Pushing(playerId) || HeldStone(playerId) != null;
 
         bool NearBarrow(int playerId) => Barrow != null && !Barrow.Pushed && Near(playerId, Barrow.transform.position);
 
@@ -55,10 +55,23 @@ namespace BDY
         public CarryUse PeekCarry(int playerId)
         {
             if (Pushing(playerId)) return NearSell(playerId) && SaleValue(playerId) > 0 ? CarryUse.Sell : CarryUse.None;
+            var held = HeldStone(playerId);
+            if (held != null)
+                return NearSell(playerId) ? CarryUse.Sell :
+                    StowTarget(playerId, held) != null ? CarryUse.StowStone : CarryUse.None;
             // Dolu kapla tezgâha gelen oyuncu satar.
             if (HasBucket(playerId) && Bucket.Total > 0 && NearSell(playerId)) return CarryUse.None;
             bool near = NearBarrow(playerId);
             if (near && Barrow.Tipped) return CarryUse.Stand;
+            // Eli boşken en yakındaki şey taşsa taş alınır.
+            var stone = HasBucket(playerId) ? null : NearStone(playerId);
+            if (stone != null)
+            {
+                float d = Distance(playerId, stone.transform.position);
+                if ((!near || d < Distance(playerId, Barrow.transform.position)) &&
+                    (!NearBucket(playerId) || d < Distance(playerId, BucketPosition)))
+                    return CarryUse.TakeStone;
+            }
             if (NearHeap(playerId) != null && ScoopTarget(playerId) != null) return CarryUse.Scoop;
             if (!near) return CarryUse.None;
             if (NearBucket(playerId) && Distance(playerId, BucketPosition) < Distance(playerId, Barrow.transform.position))
@@ -84,23 +97,33 @@ namespace BDY
                 case CarryUse.Pour: loads[player].MoveTo(Barrow.Cargo); return true;
                 case CarryUse.Transfer: Bucket.MoveTo(Barrow.Cargo); return true;
                 case CarryUse.Grab: Barrow.Grab(player); return true;
-                // Araba iterken E başka bir şey yapmaz.
-                default: return Pushing(player);
+                case CarryUse.TakeStone: NearStone(player).Grab(player); return true;
+                case CarryUse.StowStone: Stow(player); return true;
+                // Eller doluyken E başka bir şey yapmaz.
+                default: return HandsBusy(player);
             }
         }
 
         bool PutCarry(PutRequest request)
         {
+            var stone = HeldStone(request.playerId);
+            if (stone != null)
+            {
+                DropStone(request.playerId, stone);
+                return true;
+            }
             if (!Pushing(request.playerId)) return false;
             Barrow.Release();
             return true;
         }
 
-        double CarryValue(int playerId) => Pushing(playerId) ? Barrow.Cargo.Value(config.sand, config.rock) : 0;
+        double CarryValue(int playerId) => (Pushing(playerId) ? Barrow.Cargo.Value(config.sand, config.rock) : 0) + StoneValue(playerId);
 
         void EmptyCarry(int playerId)
         {
             if (Pushing(playerId)) Barrow.Cargo.Empty();
+            var stone = HeldStone(playerId);
+            if (stone != null) Remove(stone);
         }
 
         void OnSpilled()
@@ -124,11 +147,13 @@ namespace BDY
         void ProcessCarry()
         {
             foreach (var heap in Heaps) Settle(heap);
+            CarryStones();
         }
 
         void ResetCarry()
         {
             Heaps.Clear();
+            ResetStones();
             if (Barrow != null) Barrow.ResetToStart();
         }
     }

@@ -365,7 +365,12 @@ namespace BDY
             float depth = math.pow(volume * 3f / (2f * math.PI), 1f / 3f) * 0.3f;
             double removed = world.Dig(hit + direction * depth, direction, tool.shapeAxes, tool.shapeExponent,
                 volume, tool.RockFactor(levels), out float rockShare);
-            if (carries) cargo.Add(removed, rockShare);
+            if (carries)
+            {
+                float share = rockShare;
+                double kept = BreakOff(request.playerId, removed, ref share, hit, direction);
+                cargo.Add(kept, share);
+            }
 
             Dug?.Invoke(new DigResult
             {

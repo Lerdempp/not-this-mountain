@@ -171,7 +171,7 @@ Bitiş testi: Oyuncu elden küreğe ve el arabasına kadar 20 dakika sıkılmada
 - [x] Doluluk göstergeli kova
 - [ ] Büyük sepet (kovadan büyük, el arabasından küçük)
 - [x] Fizikli el arabası
-- [ ] Yerden alınan ve bırakılan büyük taşlar
+- [x] Yerden alınan ve bırakılan büyük taşlar
 - [x] Satış noktası ve malzeme fiyatları
 - [x] Ortak kasa
 - [ ] Şirket kataloğu ve gökten düşen kutu
