@@ -71,7 +71,7 @@ namespace BDY
                 {
                     int s = S(cell + new int3(i & 1, (i >> 1) & 1, (i >> 2) & 1));
                     corner[i] = fill[s];
-                    if (fill[s] >= 128) { inside |= 1 << i; solid++; if (mat[s] == VoxelMaterial.Rock) rock++; }
+                    if (fill[s] >= 128) { inside |= 1 << i; solid++; if (mat[s] != VoxelMaterial.Sand) rock++; }
                 }
                 if (inside == 0 || inside == 255) continue;
 
@@ -181,7 +181,7 @@ namespace BDY
             for (int x = 0; x < P; x++)
             {
                 int s = S(new int3(x, y, z));
-                if (fill[s] > 0 && mat[s] == VoxelMaterial.Rock) continue;
+                if (fill[s] > 0 && mat[s] != VoxelMaterial.Sand) continue;
                 fill[s] = (byte)((a[x + 1 + W * (y + 1 + W * (z + 1))] + 32) / 64);
             }
         }

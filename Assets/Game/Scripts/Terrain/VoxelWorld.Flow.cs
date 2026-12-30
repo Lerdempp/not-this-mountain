@@ -17,9 +17,18 @@ namespace BDY
         // milimetre altıdır, görülmez ama yüzlerce sütunu boş yere uyanık tutar.
         const int CalmAfter = 240, StillAfter = 900;
         const int Headroom = 24;                // bir adımda yüzeyin değişebileceğinden bol pay (voxel)
+        public const float StepSeconds = 1f / 60f;
+        // Asılı kumun dökülmesi: sütun başına hız (m/sn) ve asılı kum çoksa hızlanma (1/sn).
+        const float FallSpeed = 0.9f, FallGain = 0.6f;
 
         /// <summary>Kumu hareket eden karolar (chunk'ın x,z'si).</summary>
         public readonly HashSet<int> active = new HashSet<int>();
+        /// <summary>Son adımda asılı kumdan kopan tanecikler; okuyan temizler.</summary>
+        public readonly List<SandDrop> drops = new List<SandDrop>();
+        readonly HashSet<int> falling = new HashSet<int>();   // asılı kumu dökülen karolar
+        NativeQueue<SandDrop> dropQueue;
+        int tick;
+        float phase;
 
         SandGrid grid;
         NativeArray<int> surface, run, container, delta;
@@ -50,6 +59,7 @@ namespace BDY
             flow8 = new NativeArray<float>(columns * 8, Allocator.Persistent);
             accept = new NativeArray<float>(columns, Allocator.Persistent);
             working = new NativeArray<byte>(grid.tiles.x * grid.tiles.y, Allocator.Persistent);
+            dropQueue = new NativeQueue<SandDrop>(Allocator.Persistent);
             stale = new bool[working.Length];
             for (int t = 0; t < stale.Length; t++) stale[t] = true;
         }
@@ -78,7 +88,7 @@ namespace BDY
         }
 
         /// <summary>Uyanık karolar ve komşuları için bir kum adımını arka planda başlatır.</summary>
-        public void ScheduleSand()
+        public void ScheduleSand(float seconds = StepSeconds)
         {
             if (sandRunning) return;
             if (calmClock >= StillAfter) active.Clear();
@@ -105,7 +115,8 @@ namespace BDY
             lastStep.UnionWith(step);
             foreach (int t in step) working[t] = 1;
 
-            ReadStale();
+            drops.Clear();
+            ReadStale(seconds);
 
             var list = new NativeArray<int>(step.Count, Allocator.TempJob);
             int n = 0;
@@ -140,7 +151,7 @@ namespace BDY
         }
 
         /// <summary>Voxelleri değişen karoların sütunlarını okur; altı boşalan kum burada oturur.</summary>
-        void ReadStale()
+        void ReadStale(float seconds)
         {
             var list = new NativeList<int>(Allocator.TempJob);
             foreach (int t in step)
@@ -160,18 +171,31 @@ namespace BDY
                     }
                 }
                 Flush();
-                var settled = new NativeArray<int2>(list.Length, Allocator.TempJob);
+                var results = new NativeArray<SandRead>(list.Length, Allocator.TempJob);
+                phase += seconds * 2f;
                 new SandReadJob
                 {
                     voxels = access, hill = hill, grid = grid, list = list.AsArray(),
-                    surface = surface, run = run, container = container, settled = settled,
+                    surface = surface, run = run, container = container, results = results,
+                    seconds = seconds, speed = FallSpeed / access.voxel * 255f, gain = FallGain,
+                    phase = phase, tick = tick++, drops = dropQueue.AsParallelWriter(),
                 }.Schedule(list.Length, 1).Complete();
                 for (int i = 0; i < list.Length; i++)
                 {
-                    stale[list[i]] = false;
-                    if (settled[i].y >= 0) MarkChanged(list[i], settled[i].x, settled[i].y, 15);
+                    int t = list[i];
+                    var result = results[i];
+                    if (result.high >= 0) MarkChanged(t, result.low, result.high, result.border);
+                    stale[t] = result.falling;   // dökülen karo her adımda yeniden okunur
+                    if (result.falling)
+                    {
+                        falling.Add(t);
+                        calmClock = 0;
+                    }
+                    // Kum durunca altı boşalan kaya var mı bakılır.
+                    else if (falling.Remove(t) || result.high >= 0) CheckRocksInTile(t);
                 }
-                settled.Dispose();
+                results.Dispose();
+                while (dropQueue.TryDequeue(out var drop)) drops.Add(drop);
             }
             list.Dispose();
         }
@@ -221,8 +245,11 @@ namespace BDY
                 MarkChanged(sandList[n], change.low, change.high, change.border);
                 if (change.moved > 0) flow.Add(new float4(change.at, change.moved));
             }
+            active.UnionWith(falling);
             sandList.Dispose();
             sandChanges.Dispose();
+            // Kum adımın sonunda nerede kaldıysa altı boşalan kaya ona göre çöker.
+            CollapseRocks();
         }
 
         /// <summary>Değişen chunk'ların mesh'i yenilenir ve kayda yazılır.</summary>
@@ -265,6 +292,7 @@ namespace BDY
             flow8.Dispose();
             accept.Dispose();
             working.Dispose();
+            dropQueue.Dispose();
         }
     }
 }

@@ -68,7 +68,12 @@ namespace BDY.Tests
             {
                 if (world.hill.RockDistance(new float3(x, Top(x, z), z)) < 2f) continue;
                 // Kazılmamış doğal sırtlar kumun açısından dik olabilir; yalnız kayan yerler ölçülür.
-                if (math.abs(Top(x, z) - world.hill.Height(x, z)) < 0.3f && math.abs(Top(x + step, z) - world.hill.Height(x + step, z)) < 0.3f) continue;
+                bool here = math.abs(Top(x, z) - world.hill.Height(x, z)) < 0.3f;
+                bool there = math.abs(Top(x + step, z) - world.hill.Height(x + step, z)) < 0.3f;
+                if (here && there) continue;
+                // Bir ucu kıpırdamamış dik sırtta ölçülen eğim kayan kumun değil, sırtındır.
+                float natural = math.abs(world.hill.Height(x + step, z) - world.hill.Height(x, z)) / step;
+                if ((here || there) && math.degrees(math.atan(natural)) >= 38f) continue;
                 float slope = math.abs(Top(x + step, z) - Top(x, z)) / step;
                 Assert.That(math.degrees(math.atan(slope)), Is.LessThan(38f), $"({x}, {z})");
             }
@@ -105,6 +110,73 @@ namespace BDY.Tests
             Assert.That(ticks, Is.LessThan(600));
             Assert.That(world.ConservationError(), Is.Zero);
             Assert.That(Top(0f, 48f), Is.EqualTo(world.hill.Height(0f, 48f)).Within(0.3f));
+        }
+
+        [Test]
+        public void SandPoursIntoCavityInsteadOfDropping()
+        {
+            var roof = Surface(12f, 34f);
+            var hollow = roof - new float3(0, 2.5f, 0);
+            Dig(hollow, 8f);
+            Assert.That(world.Density(hollow), Is.LessThan(0.5f), "oyuk açılmalı");
+            float before = Top(12f, 34f);
+
+            world.TickSand();
+            Assert.That(Top(12f, 34f), Is.GreaterThan(before - 0.2f), "üst bir anda inmemeli");
+            Assert.That(world.Density(hollow), Is.LessThan(0.5f), "oyuk bir anda dolmamalı");
+
+            for (int i = 0; i < 20; i++) world.TickSand();
+            Assert.That(Top(12f, 34f), Is.LessThan(before - 0.1f), "üst yavaş yavaş inmeli");
+
+            Assert.That(Settle(2000), Is.LessThan(2000));
+            Assert.That(world.Density(hollow), Is.GreaterThanOrEqualTo(0.5f), "oyuk dolmalı");
+            Assert.That(world.ConservationError(), Is.Zero);
+        }
+
+        int RockVoxels(int rock, byte material = VoxelMaterial.Rock)
+        {
+            world.hill.Rock(rock, out var center, out var radius);
+            var access = world.access;
+            int3 min = (int3)math.floor((center - radius - access.origin) / access.voxel);
+            int3 max = (int3)math.ceil((center + radius - access.origin) / access.voxel);
+            int count = 0;
+            for (int x = min.x; x <= max.x; x++)
+            for (int y = min.y; y <= max.y; y++)
+            for (int z = min.z; z <= max.z; z++)
+            {
+                access.ReadForMesh(new int3(x, y, z), out byte fill, out byte mat);
+                if (fill > 0 && mat == material) count++;
+            }
+            return count;
+        }
+
+        [Test]
+        public void UntouchedRocksStayPut()
+        {
+            var before = new int[HillShape.RockCount];
+            world.WakeAll();
+            Settle(600);
+            for (int i = 0; i < before.Length; i++) before[i] = RockVoxels(i);
+            world.CheckRocks(int3.zero, world.access.VoxelDims - 1);
+            world.WakeAll();
+            Settle(600);
+            for (int i = 0; i < before.Length; i++) Assert.That(RockVoxels(i), Is.EqualTo(before[i]), $"kaya {i} yerinde kalmalı");
+        }
+
+        [Test]
+        public void UndercutRockCrumblesAndFalls()
+        {
+            // 3 numaralı kaya gömülüdür; altına tabanından geniş, basık bir oyuk açılır.
+            world.hill.Rock(3, out var center, out var radius);
+            int before = RockVoxels(3);
+            Assert.That(before, Is.GreaterThan(0));
+            var under = center - new float3(0, radius.y + 1f, 0);
+            // Aşağı bakan fırçada eksenler: x, z, düşey.
+            world.Dig(under, new float3(0, -1, 0), new float3(1.6f, 1.4f, 0.5f), 2f, 500f, 1f, out _);
+
+            Assert.That(Settle(3000), Is.LessThan(3000), "moloz durulmalı");
+            Assert.That(RockVoxels(3), Is.LessThan(before / 20), "havada kaya kalmamalı");
+            Assert.That(world.ConservationError(), Is.Zero);
         }
 
         [Test]

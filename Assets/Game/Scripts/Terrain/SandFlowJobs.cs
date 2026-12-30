@@ -40,39 +40,51 @@ namespace BDY
     }
 
     /// <summary>
-    /// Voxellerden sütun durumunu çıkarır. Altı boş kalan kum önce aşağı oturur: kumdan tavan olmaz.
+    /// Voxellerden sütun durumunu çıkarır. Altı boş kalan kum blok hâlinde inmez: her adımda asılı kısmın
+    /// altından ve üstünden biraz kum kopup alttaki yığına dökülür. Sütunlar farklı hızda boşalır, asılı
+    /// tabaka tek parça kalmaz, ufalanır.
     /// </summary>
     [BurstCompile]
     public unsafe struct SandReadJob : IJobParallelFor
     {
+        const int InstantGap = 255;   // bir voxele kadar boşluk hemen kapanır, gözle görülmez
+
         public VoxelAccess voxels;
         public HillShape hill;
         public SandGrid grid;
+        public float seconds;         // bu adımın canlandırdığı süre
+        public float speed;           // dökülme hızı (birim/sn)
+        public float gain;            // asılı kum çoksa hızlanma (1/sn)
+        public float phase;           // sütun hızlarını zamanla değiştirir
+        public int tick;              // tanecik gösterilecek sütunları gezdirir
         [ReadOnly] public NativeArray<int> list;
         [NativeDisableParallelForRestriction] public NativeArray<int> surface, run, container;
-        /// <summary>Karo başına oturan kumun dokunduğu (en alt, en üst) voxel; yoksa (max, -1).</summary>
-        public NativeArray<int2> settled;
+        public NativeArray<SandRead> results;
+        public NativeQueue<SandDrop>.ParallelWriter drops;
 
         public void Execute(int n)
         {
             int t = list[n];
             int2 first = grid.First(t);
-            var touched = new int2(int.MaxValue, -1);
+            var result = new SandRead { low = int.MaxValue, high = -1 };
             for (int z = 0; z < SandGrid.Tile; z++)
             for (int x = 0; x < SandGrid.Tile; x++)
             {
                 var column = first + new int2(x, z);
                 int i = grid.Index(column);
-                Column(column, ref touched, out int top, out int sand);
+                result.changed = false;
+                Column(column, ref result, out int top, out int sand);
+                if (result.changed)
+                    result.border |= (x < 3 ? 1 : 0) | (x >= SandGrid.Tile - 3 ? 2 : 0) | (z < 3 ? 4 : 0) | (z >= SandGrid.Tile - 3 ? 8 : 0);
                 surface[i] = top;
                 run[i] = sand;
                 float3 centre = voxels.Center(new int3(column.x, 0, column.y));
                 container[i] = (int)math.round(hill.Height(centre.x, centre.z) / voxels.voxel * 255f);
             }
-            settled[n] = touched;
+            results[n] = result;
         }
 
-        void Column(int2 column, ref int2 touched, out int top, out int sand)
+        void Column(int2 column, ref SandRead result, out int top, out int sand)
         {
             top = 0;
             sand = 0;
@@ -84,17 +96,17 @@ namespace BDY
             for (int y = 0; y <= height; y++)
             {
                 byte fill = 0, mat = VoxelMaterial.Sand;
-                bool barrier = y == height, stored = false;
+                bool barrier = y == height;
                 if (!barrier)
                 {
                     var h = voxels.chunks[voxels.ChunkIndex(new int3(column.x, y, column.y) >> 5)];
-                    stored = h.state == ChunkState.Stored;
-                    if (stored)
+                    if (h.state == ChunkState.Stored)
                     {
                         int at = VoxelAccess.Local(column.x & 31, y & 31, column.y & 31);
                         fill = h.fill[at];
                         mat = h.mat[at];
-                        barrier = fill > 0 && mat != VoxelMaterial.Sand;
+                        // Moloz kum gibi dökülür; yalnız sağlam kaya engeldir.
+                        barrier = fill > 0 && mat == VoxelMaterial.Rock;
                     }
                     else barrier = h.state == ChunkState.Solid;
                 }
@@ -112,9 +124,14 @@ namespace BDY
 
                 if (units > 0)
                 {
-                    if (loose) Settle(column, bottom, last, units, ref touched);
                     top = bottom * 255 + units;
                     sand = units;
+                    // Dökülen sütun yana akmaz; üstü, en üstteki kumun olduğu yerdir.
+                    if (loose && Fall(column, bottom, last, units, ref result, out int hangingTop))
+                    {
+                        top = hangingTop;
+                        sand = 0;
+                    }
                 }
                 if (y < height)
                 {
@@ -129,23 +146,123 @@ namespace BDY
             }
         }
 
-        void Settle(int2 column, int bottom, int last, int units, ref int2 touched)
+        /// <summary>Asılı kumu bir adım döker. Sütun hâlâ dökülüyorsa true.</summary>
+        bool Fall(int2 column, int bottom, int last, int units, ref SandRead result, out int top)
         {
+            top = 0;
             // Hedefler yazılabilir değilse (hiç üretilmemiş chunk) kum yerinde kalır.
             for (int y = bottom; y <= last; y++)
-                if (voxels.chunks[voxels.ChunkIndex(new int3(column.x, y, column.y) >> 5)].state != ChunkState.Stored) return;
-            for (int y = bottom; y <= last; y++)
+                if (voxels.chunks[voxels.ChunkIndex(new int3(column.x, y, column.y) >> 5)].state != ChunkState.Stored) return false;
+
+            int p = bottom;   // yığının ilk dolmamış voxeli
+            while (p < last && Get(column, p) == 255) p++;
+            int pile = (p - bottom) * 255 + Get(column, p);
+            int hanging = units - pile;
+            if (hanging <= 0) return false;
+
+            int missing = (last - bottom) * 255 - (units - Get(column, last));
+            if (missing <= InstantGap)
             {
-                var h = voxels.chunks[voxels.ChunkIndex(new int3(column.x, y, column.y) >> 5)];
-                int at = VoxelAccess.Local(column.x & 31, y & 31, column.y & 31);
-                byte fill = (byte)math.clamp(units - (y - bottom) * 255, 0, 255);
-                if (h.fill[at] == fill) continue;
-                h.fill[at] = fill;
-                h.mat[at] = VoxelMaterial.Sand;
-                touched = new int2(math.min(touched.x, y), math.max(touched.y, y));
+                for (int y = bottom; y <= last; y++)
+                {
+                    int fill = math.clamp(units - (y - bottom) * 255, 0, 255);
+                    if (Get(column, y) != fill) Set(column, y, fill, true, ref result);
+                }
+                return false;
             }
+
+            float jitter = 1f + 0.8f * noise.snoise(new float3(column.x * 0.3f, column.y * 0.3f, phase));
+            int amount = math.min(hanging, (int)math.ceil((speed + gain * hanging) * seconds * math.max(jitter, 0.15f)));
+            int fromTop = amount * 2 / 5;
+
+            int detach = -1;
+            bool rubble = false;
+            for (int y = p + 1, left = amount - fromTop; left > 0; y++)
+            {
+                int take = math.min(Get(column, y), left);
+                if (take == 0) continue;
+                if (detach < 0)
+                {
+                    detach = y;
+                    rubble = Material(column, y) == VoxelMaterial.Rubble;
+                }
+                Set(column, y, Get(column, y) - take, false, ref result);
+                left -= take;
+            }
+            for (int y = last, left = fromTop; left > 0; y--)
+            {
+                int take = math.min(Get(column, y), left);
+                if (take == 0) continue;
+                Set(column, y, Get(column, y) - take, false, ref result);
+                left -= take;
+            }
+            for (int y = p, left = amount; left > 0; y++)
+            {
+                int add = math.min(255 - Get(column, y), left);
+                if (add == 0) continue;
+                Set(column, y, Get(column, y) + add, true, ref result);
+                left -= add;
+            }
+
+            int highest = last;
+            while (highest > bottom && Get(column, highest) == 0) highest--;
+            top = highest * 255 + Get(column, highest);
+            result.falling = true;
+
+            if (detach >= 0 && (column.x * 7 + column.y * 13 + tick) % 4 == 0)
+            {
+                float3 from = voxels.Center(new int3(column.x, detach, column.y));
+                float landing = voxels.origin.y + (bottom * 255 + pile) / 255f * voxels.voxel;
+                drops.Enqueue(new SandDrop { from = from, drop = math.max(from.y - landing, 0f), rubble = rubble });
+            }
+            return true;
+        }
+
+        ChunkHeader Chunk(int2 column, int y, out int at)
+        {
+            at = VoxelAccess.Local(column.x & 31, y & 31, column.y & 31);
+            return voxels.chunks[voxels.ChunkIndex(new int3(column.x, y, column.y) >> 5)];
+        }
+
+        int Get(int2 column, int y)
+        {
+            var h = Chunk(column, y, out int at);
+            return h.fill[at];
+        }
+
+        byte Material(int2 column, int y)
+        {
+            var h = Chunk(column, y, out int at);
+            return h.mat[at];
+        }
+
+        void Set(int2 column, int y, int fill, bool sand, ref SandRead result)
+        {
+            var h = Chunk(column, y, out int at);
+            h.fill[at] = (byte)fill;
+            if (sand) h.mat[at] = VoxelMaterial.Sand;
+            result.low = math.min(result.low, y);
+            result.high = math.max(result.high, y);
+            result.changed = true;
         }
     }
+
+    public struct SandRead
+    {
+        public int low, high;   // değişen voxel yükseklikleri; yoksa (max, -1)
+        public int border;
+        public bool falling;    // karoda hâlâ dökülen kum var
+        public bool changed;    // okunan son sütun değişti
+    }
+
+    /// <summary>Asılı kumdan kopan tanecikler (görüntü için).</summary>
+    public struct SandDrop
+    {
+        public float3 from;
+        public float drop;      // yığına kadar düşeceği yol (m)
+        public bool rubble;
+    }
+
 
     /// <summary>Her sütundan 8 komşusuna gidecek miktar (hızıyla birlikte).</summary>
     [BurstCompile]

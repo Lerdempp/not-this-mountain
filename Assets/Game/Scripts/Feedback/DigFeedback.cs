@@ -22,6 +22,7 @@ namespace BDY
             this.config = config;
             authority.Dug += OnDug;
             terrain.FlowTicked += OnFlow;
+            terrain.FallTicked += OnFall;
 
             dust = Particles("Toz", config.dustMaterial, null, -0.05f, 1.4f);
             debris = Particles("Kırıntı", config.debrisMaterial, Pebble(), 1.4f, 0.7f);
@@ -67,7 +68,7 @@ namespace BDY
         }
 
         /// <summary>Dönerek düşen küçük, köşeli tanecik. Büyük parça ekranda bozuk görüntü gibi durur.</summary>
-        void Grain(Vector3 position, Vector3 velocity, float grain, Color color)
+        void Grain(Vector3 position, Vector3 velocity, float grain, Color color, float lifetime = 0f)
         {
             var p = new ParticleSystem.EmitParams
             {
@@ -78,6 +79,7 @@ namespace BDY
                 rotation3D = UnityEngine.Random.rotation.eulerAngles,
                 angularVelocity3D = UnityEngine.Random.insideUnitSphere * 540f,
             };
+            if (lifetime > 0f) p.startLifetime = lifetime;
             debris.Emit(p, 1);
         }
 
@@ -104,6 +106,31 @@ namespace BDY
             var mesh = new Mesh { name = "Kırıntı", vertices = vertices, triangles = triangles };
             mesh.RecalculateNormals();
             return mesh;
+        }
+
+        /// <summary>Asılı kumdan kopup yığına dökülen tanecikler.</summary>
+        void OnFall(List<SandDrop> drops)
+        {
+            int count = Mathf.Min(drops.Count, 24);
+            var p = new ParticleSystem.EmitParams();
+            for (int i = 0; i < count; i++)
+            {
+                var d = drops[UnityEngine.Random.Range(0, drops.Count)];
+                var color = d.rubble ? config.rock.color : config.sand.color;
+                // Tanecik yığına varınca söner: ömrü düşeceği yola göre.
+                float life = Mathf.Clamp(Mathf.Sqrt(2f * d.drop / (9.81f * 1.4f)), 0.15f, 1.2f);
+                for (int k = 0; k < 4; k++)
+                    Grain((Vector3)d.from + UnityEngine.Random.insideUnitSphere * 0.12f,
+                          Vector3.down * UnityEngine.Random.Range(0.2f, 1.2f) + UnityEngine.Random.insideUnitSphere * 0.25f,
+                          0.04f, color, life);
+                if (i % 6 != 0) continue;
+                p.position = (Vector3)d.from + Vector3.down * d.drop;
+                p.velocity = UnityEngine.Random.insideUnitSphere * 0.4f;
+                p.startSize = UnityEngine.Random.Range(0.3f, 0.7f);
+                p.startColor = new Color(color.r, color.g, color.b, 0.2f);
+                dust.Emit(p, 1);
+            }
+            flowing = Mathf.Max(flowing, Mathf.Clamp01(drops.Count / 30f));
         }
 
         void OnFlow(List<float4> flow)
@@ -151,7 +178,7 @@ namespace BDY
             main.startLifetime = lifetime;
             main.startSpeed = 0;
             main.gravityModifier = gravity;
-            main.maxParticles = 2000;
+            main.maxParticles = 4000;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startRotation3D = mesh != null;
             var emission = system.emission;

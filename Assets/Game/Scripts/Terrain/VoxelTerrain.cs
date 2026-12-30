@@ -46,6 +46,7 @@ namespace BDY
         /// <summary>Kum yürütülmeden önce kazma isteklerinin işlendiği an.</summary>
         public event Action Simulating;
         public event Action<List<float4>> FlowTicked;
+        public event Action<List<SandDrop>> FallTicked;
         public int Triangles { get; private set; }
 
         readonly Dictionary<int, ChunkView> views = new Dictionary<int, ChunkView>();
@@ -63,7 +64,7 @@ namespace BDY
         JobHandle meshHandle, bakeHandle;
         NativeArray<EntityId> bakeIds;
         Material material;
-        float sandClock, flowRemeshClock;
+        float sandClock, flowRemeshClock, sinceSand;
         // Mesh işi, ana iş parçacığını beklettiği süreye göre kısılır ya da açılır.
         const float MeshBudgetMs = 5f;
         int meshLimit = BatchSize;
@@ -142,11 +143,19 @@ namespace BDY
             }
 
             // Karede en fazla bir adım: yavaş karede kum işi ikiye katlanmasın.
+            sinceSand += Time.deltaTime;
             sandClock = Mathf.Min(sandClock + Time.deltaTime, SandStep);
             if (sandClock >= SandStep && idle)
             {
                 sandClock = 0;
-                World.ScheduleSand();
+                // Dökülme hızı kare hızına bağlı olmasın: geçen süre verilir.
+                World.ScheduleSand(Mathf.Min(sinceSand, 0.1f));
+                sinceSand = 0;
+                if (World.drops.Count > 0)
+                {
+                    FallTicked?.Invoke(World.drops);
+                    World.drops.Clear();
+                }
             }
 
             ScheduleBake();

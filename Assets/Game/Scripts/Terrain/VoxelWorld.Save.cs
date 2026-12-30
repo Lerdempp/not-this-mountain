@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using Unity.Collections.LowLevel.Unsafe;
+using Unity.Mathematics;
 
 namespace BDY
 {
@@ -56,6 +57,8 @@ namespace BDY
                 dirty.Add(ci);
                 // Kayarken kaydedildiyse kum kaldığı yerden akar; durgunsa hemen geri uyur.
                 Wake(ci);
+                int3 first = access.ChunkCoord(ci) * VoxelAccess.Size;
+                CheckRocks(first, first + VoxelAccess.Size - 1);
             }
         }
     }

@@ -250,6 +250,7 @@ namespace BDY
             }
             Flush();
             RemovedUnits += total;
+            if (total > 0) CheckRocks(min - 2, max + 2);
             rockShare = total > 0 ? (float)rock / total : 0f;
 
             removed.Dispose();

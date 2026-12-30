@@ -6,6 +6,8 @@ namespace BDY
     {
         public const byte Sand = 0;
         public const byte Rock = 1;
+        /// <summary>Desteği kalmayan kaya: kaya gibi görünür, kum gibi dökülür.</summary>
+        public const byte Rubble = 2;
     }
 
     /// <summary>Test tepesinin şekli. Kum yamaçları durulma açısının altındadır.</summary>
