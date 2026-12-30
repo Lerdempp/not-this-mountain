@@ -41,19 +41,19 @@ namespace BDY
             Application.targetFrameRate = limit;
         }
 
-        bool Shown => game != null && game.Player.InputEnabled && !game.Catalog.Open && Cursor.lockState != CursorLockMode.Locked;
+        /// <summary>İmleç serbest, oyun arkada bekliyor.</summary>
+        public bool Shown => game != null && game.Player.InputEnabled && !game.Catalog.Open && Cursor.lockState != CursorLockMode.Locked;
 
         static Rect Area => new Rect(Screen.width / 2f - 280, Screen.height / 2f + 140, 560, 76);
 
         /// <summary>İmleç ayarların üstünde: tıklama oyunu başlatmamalı.</summary>
-        public bool Hovered
+        public bool Hovered => Shown && MouseIn(Area);
+
+        public static bool MouseIn(Rect area)
         {
-            get
-            {
-                if (!Shown || Mouse.current == null) return false;
-                var mouse = Mouse.current.position.ReadValue();
-                return Area.Contains(new Vector2(mouse.x, Screen.height - mouse.y));
-            }
+            if (Mouse.current == null) return false;
+            var mouse = Mouse.current.position.ReadValue();
+            return area.Contains(new Vector2(mouse.x, Screen.height - mouse.y));
         }
 
         void OnGUI()

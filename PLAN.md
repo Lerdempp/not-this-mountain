@@ -107,7 +107,7 @@ Kurallar:
 
 ### Co-op ve komedi
 
-- Bir oyuncu ev sahibi olur, diğerleri kodla katılır. Ağ için öneri Netcode for GameObjects.
+- Bir oyuncu ev sahibi olur, diğerleri kodla katılır. Ağ: Netcode for GameObjects, bağlantı Steam üzerinden.
 - Kayıt ev sahibinde durur. Ayrılan oyuncunun aletleri ve geliştirmeleri saklanır, dönünce geri verilir.
 - Düşen, çarpılan ya da patlayan oyuncu bez bebek gibi yuvarlanır.
 - Sesli sohbet mesafeye bağlıdır, uzaklaşan arkadaşın sesi de uzaklaşır.
@@ -254,7 +254,7 @@ Bunların hiçbiri Aşama 1’i bekletmez.
 | Yeni dağda aletler sıfırlansın mı? | Evet, ama terfi bonusu kalsın. | Aşama 4 |
 | Beşinci dağ olsun mu? | Kilimanjaro, Ağrı ile Everest arasına girebilir. Dört dağ bitmeden ekleme. | Aşama 5 |
 | Finalde son yıkım hedefi ne olsun? | Patronun dev altın heykeli ya da şirket binası. | Aşama 6 |
-| Steam bağlantısı kullanılsın mı? | Henüz öneri yok. | Aşama 3 öncesi |
+| Steam bağlantısı kullanılsın mı? | **Karar (Kaan, 2026-12-31): evet, baştan Steam.** Deneme için 480 numarası, Steam sayfası açılınca kendi numaramız. Yerel bağlantı yalnız geliştirme ve testler için. | Verildi |
 | Kayada kazma ne kadar yavaşlasın? | Süre hedefleri tutacak şekilde testle seç. | Aşama 2 |
 
 ## Promptlar

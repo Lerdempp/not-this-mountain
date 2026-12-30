@@ -16,6 +16,8 @@ namespace BDY
         public ToolUser User { get; private set; }
         public Catalog Catalog { get; private set; }
         public Settings Settings { get; private set; }
+        public NetSession Net { get; private set; }
+        public CoopMenu Coop { get; private set; }
         public float VoxelSize { get; private set; }
 
         InputAction reset, voxel, escape, click, money, mastery;
@@ -60,6 +62,10 @@ namespace BDY
             Catalog.Init(this);
             Settings = gameObject.AddComponent<Settings>();
             Settings.Init(this);
+            Net = gameObject.AddComponent<NetSession>();
+            gameObject.AddComponent<CoopView>().Init(this);
+            Coop = gameObject.AddComponent<CoopMenu>();
+            Coop.Init(this);
 
             gameObject.AddComponent<DigFeedback>().Init(Player, Authority, Terrain, config);
             gameObject.AddComponent<Hud>().Init(this);
@@ -106,11 +112,12 @@ namespace BDY
         {
             AutoSave();
             if (!Player.InputEnabled) return;
-            if (click.WasPressedThisFrame() && !Catalog.Open && !Settings.Hovered) Cursor.lockState = CursorLockMode.Locked;
-            if (money.WasPressedThisFrame()) Authority.GiveTestMoney(500);
-            if (mastery.WasPressedThisFrame()) Authority.GiveTestMastery(0);
+            if (click.WasPressedThisFrame() && !Catalog.Open && !Settings.Hovered && !Coop.Hovered) Cursor.lockState = CursorLockMode.Locked;
             if (escape.WasPressedThisFrame()) Cursor.lockState = CursorLockMode.None;
             Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
+            if (Coop.Typing) return;
+            if (money.WasPressedThisFrame()) Authority.GiveTestMoney(500);
+            if (mastery.WasPressedThisFrame()) Authority.GiveTestMastery(0);
             if (reset.WasPressedThisFrame())
             {
                 SaveBeforeReset();

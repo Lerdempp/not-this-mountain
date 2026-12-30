@@ -1,7 +1,7 @@
 {
   "name": "BDY.Game",
   "rootNamespace": "BDY",
-  "references": ["Unity.Burst", "Unity.Collections", "Unity.Mathematics", "Unity.InputSystem"],
+  "references": ["Unity.Burst", "Unity.Collections", "Unity.Mathematics", "Unity.InputSystem", "Unity.Netcode.Runtime", "Unity.Networking.Transport", "Facepunch Transport for Netcode for GameObjects"],
   "allowUnsafeCode": true,
   "autoReferenced": true
 }

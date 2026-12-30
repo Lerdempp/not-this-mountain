@@ -15,6 +15,7 @@ namespace BDY
 
         float nextSave;
         bool persist;
+        bool Persists => persist && !Net.SharesDisk;
 
         void StartSaving()
         {
@@ -31,7 +32,7 @@ namespace BDY
 
         void AutoSave()
         {
-            if (!persist || Time.time < nextSave) return;
+            if (!Persists || Time.time < nextSave) return;
             nextSave = Time.time + AutoSaveSeconds;
             Save(SaveFile.DefaultPath, false);
         }
@@ -39,12 +40,12 @@ namespace BDY
         /// <summary>R ve V her şeyi sıfırlar; yanlışlıkla basılırsa diye önceki hâl ayrı dosyada kalır.</summary>
         void SaveBeforeReset()
         {
-            if (persist) Save(SaveFile.DefaultPath + ".sifirlama-oncesi", true);
+            if (Persists) Save(SaveFile.DefaultPath + ".sifirlama-oncesi", true);
         }
 
         void OnApplicationQuit()
         {
-            if (persist) Save(SaveFile.DefaultPath, true);
+            if (Persists) Save(SaveFile.DefaultPath, true);
         }
 
         public void Save(string path, bool wait)

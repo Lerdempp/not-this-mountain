@@ -16,6 +16,7 @@ namespace BDY
         /// <summary>Taşınan yükün yavaşlatması.</summary>
         public float SpeedFactor = 1f;
         public float Yaw => yaw;
+        public float Pitch => pitch;
         public bool Grounded => body.isGrounded;
         Vector3 dash;
         /// <summary>Kısa süreli atılma (roketli kürek).</summary>

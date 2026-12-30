@@ -123,10 +123,10 @@ namespace BDY
         }
 
         /// <summary>Genişlik başı büyütür, Hız sapa kırmızı bant ekler, Güç başı altın rengine döndürür.</summary>
-        Transform BuildModel(ToolVisual visual, UpgradeLevels levels)
+        public Transform BuildModel(ToolVisual visual, UpgradeLevels levels, Transform parent = null)
         {
             var root = new GameObject("Alet").transform;
-            root.SetParent(player.Eye.transform, false);
+            root.SetParent(parent != null ? parent : player.Eye.transform, false);
             float wide = 1f + (visual == ToolVisual.DoomShovel ? 0.04f : 0.1f) * levels.width;
             float strength = levels.power / (float)ToolDefinition.MaxLevel;
             var skin = config.skinMaterial;

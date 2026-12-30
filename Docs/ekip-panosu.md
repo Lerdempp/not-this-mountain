@@ -13,6 +13,7 @@
 | Kaan | Kum ve kaya performansı: Kaan elle oynadı, beğendi; **`main`de** | `kaan/kum-performans` | `Scripts/Terrain` (`VoxelWorld.Flow.cs`, `SandFlowJobs.cs`, `SurfaceNetsJob.cs`, `VoxelTerrain.cs`, `RockGrid*.cs`, `RockMesher.cs`), `World/Boulder.cs` |
 | Kaan | Kare takılmaları (otomatik kayıt, kaya uyanması, collider bekleme): Kaan elle oynadı, beğendi; **`main`de** | `kaan/kare-takilmalari` | `Scripts/Save`, `Game.Save.cs`, `VoxelWorld.Save.cs`, `VoxelTerrain.cs`, `World/Boulder.cs`, testler |
 | Kaan | FPS sınırı ayarı: Kaan elle denedi, beğendi; **`main`de** | `kaan/fps-siniri` | `UI/Settings.cs` (yeni), `Game.cs` ve `Hud.cs`'te birer küçük satır, `SettingsPlayTests.cs` |
+| Kaan | **Aşama 3 başladı:** Steam'le oda kurma, kodla katılma, arkadaşı görme. Yazıldı, testler geçti; Steam odası açılıyor (Kaan denedi), iki kişilik Steam denemesi Erdem'i bekliyor | `kaan/coop-baglanti` | `Scripts/Net` (yeni), `Packages/manifest.json`, `BDY.Game.asmdef`; `Game.cs`, `Game.Save.cs`, `Settings.cs`, `ToolUser.cs`, `PlayerController.cs`'te küçük satırlar |
 
 ## Kaan'ın işi (Claude'u için)
 
@@ -63,6 +64,8 @@ Biçim: `tarih, kimden → kime: not`
 - 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Otomatik kayıt artık yalnız son kayıttan beri değişen chunk'ları sıkıştırıyor, dosyayı arka planda yazıyor (`WorldSnapshot.cs`); kayıt biçimi ve sürümü **aynı**. Voxel değiştiren yeni kod `modified.Add` yerine `Modify(ci)` çağırmalı, yoksa kayıt eski kalır. Kaya yarım saniyede bir değil, yalnız çevresindeki zemin değişince uyanıyor (`VoxelTerrain.GroundChanged`); zemini collider dışında bir yoldan değiştirirsen `ReportGround` çağır.
 
 - 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Esc ekranına FPS sınırı eklendi (`UI/Settings.cs`; varsayılan 144, bilgisayara özel, `PlayerPrefs`). FPS ölçerken "Sınırsız" seçin, yoksa F1 en çok sınırı gösterir. Kaan'ın ricası: `main`'i çekip çok kazılmış tepede F1'deki FPS'i yazar mısınız, hedef donanım sizde.
+
+- 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Kaan co-op'a Steam'le başlamaya karar verdi (Erdem uyuyordu; itirazı varsa konuşsunlar). Aşama 2'nin 20 dakikalık bitiş testi hâlâ açık. İki paket eklendi (Netcode for GameObjects 3.3.1, topluluğun Facepunch Steam eklentisi, sürümü sabitlenmiş); ilk açılış birkaç dakika sürer. Bağlantı `Net/NetSession.cs`'te, Steam odası `Net/SteamRoom.cs`'te. Ağdan giden verinin biçimi değişirse `NetSession.Protocol` artırılmalı. Şimdilik **yalnız konum ve eldeki alet** gidiyor; tepe, para ve taşlar henüz ortak değil. Sırada kazmanın ve arazinin senkronu var, `GameAuthority`'ye dokunacak: o dosyada işin varsa panoya yaz. Kod kutusuna yazarken tuşlar kapanmalı: yeni tuş eklersen `Coop.Typing`'e bak.
 
 ## Birlikte karar verilecekler
 
