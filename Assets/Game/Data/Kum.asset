@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: Kum
   m_EditorClassIdentifier: BDY.Game::BDY.MaterialDefinition
   displayName: Kum
-  color: {r: 0.76, g: 0.65, b: 0.46, a: 1}
+  color: {r: 0.44, g: 0.33, b: 0.24, a: 1}
   reposeAngle: 34
