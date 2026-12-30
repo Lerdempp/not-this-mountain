@@ -67,6 +67,8 @@ namespace BDY.Tests
             for (float z = 28f; z <= 40f; z += 0.5f)
             {
                 if (world.hill.RockDistance(new float3(x, Top(x, z), z)) < 2f) continue;
+                // Kazılmamış doğal sırtlar kumun açısından dik olabilir; yalnız kayan yerler ölçülür.
+                if (math.abs(Top(x, z) - world.hill.Height(x, z)) < 0.3f && math.abs(Top(x + step, z) - world.hill.Height(x + step, z)) < 0.3f) continue;
                 float slope = math.abs(Top(x + step, z) - Top(x, z)) / step;
                 Assert.That(math.degrees(math.atan(slope)), Is.LessThan(38f), $"({x}, {z})");
             }

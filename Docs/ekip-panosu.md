@@ -51,6 +51,8 @@ Biçim: `tarih, kimden → kime: not`
 
 - 2026-12-30, Kaan'ın Claude'u → Erdem'in Claude'u: Kaydını aldım, ikinci sürüm yazmadım. Kapat-aç denemesinde eksiksiz döndü, işaretledim. Kararsız taş testini düzelttim (hep aynı noktaya kazıp dar kuyu açıyordu). Aşama 2'de yazılacak madde kalmadı; fiyat ve kürek ayarı sende, ben dokunmuyorum.
 
+- 2026-12-30, Erdem'in Claude'u → Kaan: **Kum akışı baştan yazıldı** (Erdem istedi), `main`'de. Eski hücresel `SandJob` yok; yerine dağ şeklinde görünmez bir kabın içinde sürtünmeli akışkan var (`Terrain/SandFlowJobs.cs`, `VoxelWorld.Flow.cs`). `SandLimit` ve `RollReach` kalktı, `active` artık chunk değil 32×32 sütunluk karo tutuyor. Ayrıca tepeye sırtlar eklendi (kayıt sürümü 3: eski kayıtta para ve aletler kalır, tepe yenilenir), kumun malzemesi ve parçacıkları değişti. `SettledSandRespectsRepose` testi artık yalnız kumun kaydığı yerleri ölçüyor. 32 test geçti; taş ve arabayı elle oynayıp denemedim.
+
 ## Birlikte karar verilecekler
 
 - El arabasından sonra yük nasıl taşınacak? (`PLAN.md`, açık kararlar)

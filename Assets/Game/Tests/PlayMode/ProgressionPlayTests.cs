@@ -36,7 +36,7 @@ namespace BDY.PlayTests
                 // Güney yamacı: her alet biraz yana kazar ki öncekinin çukuruna denk gelmesin.
                 float x = -12f + 4.5f * (i - 2);
                 var at = new Vector3(x, world.hill.Height(x, 14f) + 0.3f, 14f);
-                yield return Stand(at, new Vector3(x, world.hill.Height(x, 11f), 11f));
+                yield return Stand(at, new Vector3(x, world.hill.Height(x, 12.5f), 12.5f));
                 authority.Load(0, i).Empty();
                 double start = world.RemovedVolume;
                 var eye = game.Player.Eye.transform;

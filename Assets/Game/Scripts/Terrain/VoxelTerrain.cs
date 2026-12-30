@@ -15,14 +15,13 @@ namespace BDY
     public class VoxelTerrain : MonoBehaviour
     {
         const int BatchSize = 48;
-        // Kazıdan hemen sonra kum yavaş akar (çukur görünsün); kayma sürerse hızlanır.
-        const float SlowFlow = 3f, FastFlow = 8f;   // m/sn
-        const float SlowSeconds = 2f, SpeedUpSeconds = 3f;
-        const float FlowRemeshInterval = 0.1f;
+        const float FlowRemeshInterval = 0.05f;
+        const float SandStep = 1f / 60f;    // bir kum adımının canlandırdığı süre
         const float ColliderRange = 10f;     // bu kadar yakındaki chunk'ların collider'ı yenilenir
         const int StaleBakesPerFrame = 8;
         // Oynarken bir karede en çok bu kadar mesh yenilenir; kurulum sınırsızdır.
-        const int MaxMeshPerFrame = 12;
+        const int MaxMeshPerFrame = 32;
+        const int MaxStagedFrames = 12;     // sürekli kazıda görüntü en çok bu kadar bekler
 
         class ChunkView
         {
@@ -58,15 +57,15 @@ namespace BDY
         readonly HashSet<ChunkView> stale = new HashSet<ChunkView>();
         readonly List<ChunkView> fresh = new List<ChunkView>();
         readonly List<int> order = new List<int>();
-        int meshingCount;
+        /// <summary>Hazırlanmış ama henüz gösterilmeyen mesh'ler (-1: chunk boşaldı).</summary>
+        readonly Dictionary<ChunkView, int> staged = new Dictionary<ChunkView, int>();
+        int meshingCount, stagedFrames;
         JobHandle meshHandle, bakeHandle;
         NativeArray<EntityId> bakeIds;
         Material material;
-        float slideAge;          // son kazıdan beri geçen süre
-        long lastRemoved;
         float sandClock, flowRemeshClock;
-        // Kum ve mesh işi, ana iş parçacığını beklettiği süreye göre kısılır ya da açılır.
-        const float SandBudgetMs = 3f, MeshBudgetMs = 4f;
+        // Mesh işi, ana iş parçacığını beklettiği süreye göre kısılır ya da açılır.
+        const float MeshBudgetMs = 5f;
         int meshLimit = BatchSize;
         readonly System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch();
 
@@ -85,6 +84,7 @@ namespace BDY
         {
             Clear();
             material = config.terrainMaterial;
+            SandDetail.Apply();
             World = new VoxelWorld(voxelSize, config.hillHeight, config.sand.reposeAngle);
             for (int i = 0; i < BatchSize; i++)
             {
@@ -98,10 +98,11 @@ namespace BDY
         public void MeshEverything()
         {
             meshLimit = BatchSize;
-            while (World.dirty.Count > 0 || meshingCount > 0 || baking.Count > 0)
+            while (World.dirty.Count > 0 || meshingCount > 0 || staged.Count > 0 || baking.Count > 0)
             {
                 FinishBake();
-                FinishMeshing(true);
+                FinishMeshing();
+                if (World.dirty.Count == 0) Show(true);
                 ScheduleBake();
                 StartMeshing();
             }
@@ -112,17 +113,12 @@ namespace BDY
             if (World == null) return;
             FinishBake();
 
-            if (World.SandRunning)
-            {
-                watch.Restart();
-                World.SandHandle.Complete();
-                World.SandLimit = Adapt(World.SandLimit, watch.Elapsed.TotalMilliseconds, SandBudgetMs, 48, VoxelWorld.MaxSandChunks);
-            }
 
             bool meshed = meshingCount > 0;
             watch.Restart();
-            FinishMeshing(false);
+            FinishMeshing();
             double meshMs = watch.Elapsed.TotalMilliseconds;
+            if (staged.Count > 0 && (World.dirty.Count == 0 || ++stagedFrames >= MaxStagedFrames)) Show(false);
 
             World.CompleteSand();
             if (World.flow.Count > 0)
@@ -133,25 +129,24 @@ namespace BDY
 
             Simulating?.Invoke();
 
-            slideAge = World.RemovedUnits != lastRemoved ? 0f : slideAge + Time.deltaTime;
-            lastRemoved = World.RemovedUnits;
-            float hurry = Mathf.Clamp01((slideAge - SlowSeconds) / SpeedUpSeconds);
-            World.RollReach = Mathf.RoundToInt(hurry * VoxelWorld.MaxRollReach);
-            float step = World.access.voxel / Mathf.Lerp(SlowFlow, FastFlow, hurry);
-            // Karede en fazla bir adım: yavaş karede kum işi ikiye katlanmasın.
-            sandClock = Mathf.Min(sandClock + Time.deltaTime, step);
-            if (sandClock >= step)
-            {
-                sandClock = 0;
-                World.ScheduleSand();
-            }
-
+            // Komşu chunk'ların bir kısmı yeni, bir kısmı eski görünürse arada yarık açılır. Bu yüzden
+            // değişenler karelere yayılarak hazırlanır, hepsi birden gösterilir; bu sırada kum bekler.
             flowRemeshClock += Time.deltaTime;
-            if (flowRemeshClock >= FlowRemeshInterval)
+            bool idle = World.dirty.Count == 0 && meshingCount == 0 && staged.Count == 0;
+            if (flowRemeshClock >= FlowRemeshInterval && staged.Count == 0 && World.flowDirty.Count > 0)
             {
                 flowRemeshClock = 0;
                 World.dirty.UnionWith(World.flowDirty);
                 World.flowDirty.Clear();
+                idle = false;
+            }
+
+            // Karede en fazla bir adım: yavaş karede kum işi ikiye katlanmasın.
+            sandClock = Mathf.Min(sandClock + Time.deltaTime, SandStep);
+            if (sandClock >= SandStep && idle)
+            {
+                sandClock = 0;
+                World.ScheduleSand();
             }
 
             ScheduleBake();
@@ -199,7 +194,8 @@ namespace BDY
             return (camera.transform.position - view.center).sqrMagnitude < range * range;
         }
 
-        void FinishMeshing(bool bakeAll)
+        /// <summary>Biten mesh işini yedek mesh'lere yazar; gösterme Show'da, hepsi hazır olunca yapılır.</summary>
+        void FinishMeshing()
         {
             if (meshingCount == 0) return;
             meshHandle.Complete();
@@ -214,13 +210,7 @@ namespace BDY
                 }
                 if (count == 0)
                 {
-                    Triangles -= view.triangles;
-                    view.triangles = 0;
-                    view.visual = view.solid = -1;
-                    view.filter.sharedMesh = null;
-                    view.collider.sharedMesh = null;
-                    stale.Remove(view);
-                    view.go.SetActive(false);
+                    staged[view] = -1;
                     continue;
                 }
 
@@ -235,16 +225,37 @@ namespace BDY
                 mesh.subMeshCount = 1;
                 mesh.SetSubMesh(0, new SubMeshDescriptor(0, count));
                 mesh.RecalculateBounds();
-                Triangles += count / 3 - view.triangles;
-                view.triangles = count / 3;
+                staged[view] = target;
+            }
+            meshingCount = 0;
+        }
 
+        void Show(bool bakeAll)
+        {
+            foreach (var pair in staged)
+            {
+                var view = pair.Key;
+                int target = pair.Value;
+                int triangles = target < 0 ? 0 : (int)view.meshes[target].GetIndexCount(0) / 3;
+                Triangles += triangles - view.triangles;
+                view.triangles = triangles;
+                if (target < 0)
+                {
+                    view.visual = view.solid = -1;
+                    view.filter.sharedMesh = null;
+                    view.collider.sharedMesh = null;
+                    stale.Remove(view);
+                    view.go.SetActive(false);
+                    continue;
+                }
                 view.visual = target;
-                view.filter.sharedMesh = mesh;
+                view.filter.sharedMesh = view.meshes[target];
                 view.go.SetActive(true);
                 if (bakeAll || Near(view)) fresh.Add(view);
                 else stale.Add(view);
             }
-            meshingCount = 0;
+            staged.Clear();
+            stagedFrames = 0;
         }
 
         /// <summary>Yakındaki chunk'ların collider'ını arka planda hazırlar.</summary>
@@ -319,6 +330,7 @@ namespace BDY
             }
             fresh.Clear();
             stale.Clear();
+            staged.Clear();
             foreach (var view in views.Values)
             {
                 Destroy(view.go);

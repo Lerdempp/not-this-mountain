@@ -43,7 +43,7 @@ namespace BDY.EditorTools
             var sand = Asset<MaterialDefinition>("Kum", m =>
             {
                 m.displayName = "Kum";
-                m.color = new Color(0.80f, 0.63f, 0.37f);
+                m.color = new Color(0.76f, 0.65f, 0.46f);
                 m.reposeAngle = 34f;
             });
             var rock = Asset<MaterialDefinition>("Kaya", m =>

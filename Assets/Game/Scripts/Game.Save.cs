@@ -9,8 +9,8 @@ namespace BDY
     {
         /// <summary>Testler ve ölçüm koşusu oyuncunun kaydına dokunmaz.</summary>
         public static bool SaveEnabled = true;
-        // 2: kaşık hediyesi kalktı, satış toplamı artık yazılmıyor.
-        const int SaveMagic = 0x42445931, SaveVersion = 2;
+        // 2: kaşık hediyesi kalktı, satış toplamı artık yazılmıyor. 3: tepe sırtlı oldu.
+        const int SaveMagic = 0x42445931, SaveVersion = 3;
         const float AutoSaveSeconds = 60f;
 
         float nextSave;
@@ -86,6 +86,13 @@ namespace BDY
                 Player.Teleport(position, reader.ReadSingle(), 15f);
                 int tool = reader.ReadInt32();
                 User.Equip(Authority.Owns(0, tool) ? tool : 0);
+                if (version < 3)
+                {
+                    // Eski kazı yeni şekle uymaz: para ve aletler kalır, tepe baştan kurulur.
+                    File.Copy(path, path + ".eski-tepe", true);
+                    Terrain.Build(config, VoxelSize);
+                    Spawn();
+                }
                 return true;
             }
             catch (IOException e)

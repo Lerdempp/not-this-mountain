@@ -17,12 +17,20 @@ namespace BDY
         public float radius;
         public float noiseAmplitude;
         public float coreHeight;
+        /// <summary>Sırtların dipten tepeye yüksekliği (m).</summary>
+        public float ridgeHeight;
+
+        const float RidgeFrequency = 1f / 18f;   // ana sırtların aralığını belirler
+        const float RidgeFade = 8f;              // eteklerde sırtlar düzlüğe karışır (m)
 
         public const int RockCount = 5;
 
+        /// <summary>Yüzeyin, yumuşak tepeden en çok sapabileceği miktar.</summary>
+        public float Relief => noiseAmplitude + ridgeHeight;
+
         public static HillShape Create(float peak)
         {
-            var s = new HillShape { peak = peak, slope = 0.57f, round = 4f, noiseAmplitude = 0.15f, coreHeight = peak * 0.47f };
+            var s = new HillShape { peak = peak, slope = 0.57f, round = 4f, noiseAmplitude = 0.15f, coreHeight = peak * 0.47f, ridgeHeight = peak * 0.13f };
             s.radius = peak / s.slope + s.round;
             return s;
         }
@@ -32,7 +40,29 @@ namespace BDY
         public float Height(float x, float z)
         {
             float h = BaseHeight(math.sqrt(x * x + z * z));
-            return math.max(0f, h + noiseAmplitude * noise.snoise(new float2(x, z) * 0.1f) * math.saturate(h));
+            float ridge = (Ridge(x, z) - 0.5f) * ridgeHeight * math.saturate(h / RidgeFade);
+            return math.max(0f, h + ridge + noiseAmplitude * noise.snoise(new float2(x, z) * 0.1f) * math.saturate(h));
+        }
+
+        /// <summary>
+        /// Sırtlı fraktal gürültü (0-1): gürültünün sıfır çizgileri keskin sırt olur,
+        /// ince ayrıntı en çok sırtların üstünde birikir.
+        /// </summary>
+        public static float Ridge(float x, float z)
+        {
+            float2 p = new float2(x, z) * RidgeFrequency;
+            float sum = 0f, amplitude = 0.5f, weight = 1f, total = 0f;
+            for (int octave = 0; octave < 4; octave++)
+            {
+                float n = 1f - math.abs(noise.snoise(p));
+                n *= n * weight;
+                weight = math.saturate(n * 2f);
+                sum += n * amplitude;
+                total += amplitude;
+                amplitude *= 0.5f;
+                p = p * 2f + 17.3f;
+            }
+            return sum / total;
         }
 
         /// <summary>Yüzeyden çıkan ve gömülü kayalar. Ölçüler 30 m'lik tepeye göredir.</summary>

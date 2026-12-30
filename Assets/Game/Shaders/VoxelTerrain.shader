@@ -24,6 +24,8 @@ Shader "BDY/VoxelTerrain"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            TEXTURE2D(_SandDetail); SAMPLER(sampler_SandDetail);   // SandDetail.cs üretir
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _SandColor;
                 half4 _RockColor;
@@ -62,14 +64,40 @@ Shader "BDY/VoxelTerrain"
                 // Arka yüz = yerin içi. Etekler (color.g) iki yandan da yüzey gibi aydınlanır.
                 if (!front && i.color.g < 0.5) return half4(_SandColor.rgb * 0.22, 1);
                 float3 n = normalize(i.normal);
-                // Katman çizgileri ve tanecik, kazılan derinliği okunur kılar.
-                float grain = ValueNoise(i.world * 22.0) * 0.16 + ValueNoise(i.world * 3.1) * 0.14 + ValueNoise(i.world * 0.35) * 0.12;
-                float layers = ValueNoise(float3(0.0, i.world.y * 2.3, 0.0)) * 0.07;
                 half rock = smoothstep(0.3, 0.7, i.color.r);
-                half3 albedo = lerp(_SandColor.rgb, _RockColor.rgb, rock) * (0.75 + grain + layers);
+
+                // Tane dokusu üç eksenden yansıtılır ki dik duvarlarda uzamasın.
+                float3 w = pow(abs(n), 4.0);
+                w /= w.x + w.y + w.z;
+                float3 p = i.world * 0.7;   // döşeme yaklaşık 1,4 m
+                half3 sx = SAMPLE_TEXTURE2D(_SandDetail, sampler_SandDetail, p.zy).rgb;
+                half3 sy = SAMPLE_TEXTURE2D(_SandDetail, sampler_SandDetail, p.xz).rgb;
+                half3 sz = SAMPLE_TEXTURE2D(_SandDetail, sampler_SandDetail, p.xy).rgb;
+                half grain = sx.r * w.x + sy.r * w.y + sz.r * w.z - 0.5;
+                float3 slope = float3(0.0, sx.g - 0.5, sx.b - 0.5).zyx * w.x
+                             + float3(sy.g - 0.5, 0.0, sy.b - 0.5) * w.y
+                             + float3(sz.g - 0.5, sz.b - 0.5, 0.0) * w.z;
+
+                // Rüzgâr dalgacıkları: yalnız yatık kumda, uzakta söner.
+                float warp = ValueNoise(i.world * 0.9) * 5.0 + ValueNoise(i.world * 0.23) * 9.0;
+                float phase = dot(i.world.xz, float2(0.83, 0.56)) * 24.0 + warp;
+                float calm = saturate((n.y - 0.75) * 6.0) * (1.0 - rock) * saturate(1.6 - fwidth(phase));
+                float ripple = sin(phase);
+                slope += float3(0.83, 0.0, 0.56) * (cos(phase) * 0.22 * calm);
+
+                float3 bumped = normalize(n - slope * lerp(0.9, 1.8, rock));
+
+                // Geniş, yumuşak ton farkları ve kayada katman çizgileri.
+                float patches = ValueNoise(i.world * 0.3) - 0.5;
+                float layers = ValueNoise(float3(0.0, i.world.y * 2.3, 0.0)) - 0.5;
+                half3 sand = _SandColor.rgb * (1.0 + patches * 0.2 + layers * 0.08 + ripple * 0.035 * calm);
+                half3 stone = _RockColor.rgb * (1.0 + patches * 0.3 + layers * 0.35);
+                half3 albedo = lerp(sand, stone, rock) * (1.0 + grain * lerp(0.55, 0.8, rock));
 
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.world));
-                half3 lit = albedo * (light.color * (saturate(dot(n, light.direction)) * light.shadowAttenuation) + SampleSH(n));
+                // Kum ışığı yumuşak dağıtır; gölgeye dönen yüz birden kararmaz.
+                half direct = saturate((dot(bumped, light.direction) + 0.25) / 1.25);
+                half3 lit = albedo * (light.color * (direct * light.shadowAttenuation) + SampleSH(bumped));
                 return half4(lit, 1);
             }
             ENDHLSL

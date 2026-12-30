@@ -55,7 +55,7 @@ namespace BDY
                 modified.Add(ci);
                 dirty.Add(ci);
                 // Kayarken kaydedildiyse kum kaldığı yerden akar; durgunsa hemen geri uyur.
-                Wake(ci, ulong.MaxValue);
+                Wake(ci);
             }
         }
     }

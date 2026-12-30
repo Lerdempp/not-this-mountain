@@ -24,9 +24,7 @@ namespace BDY
             terrain.FlowTicked += OnFlow;
 
             dust = Particles("Toz", config.dustMaterial, null, -0.05f, 1.4f);
-            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            debris = Particles("Kırıntı", config.debrisMaterial, cube.GetComponent<MeshFilter>().sharedMesh, 1.4f, 0.8f);
-            Destroy(cube);
+            debris = Particles("Kırıntı", config.debrisMaterial, Pebble(), 1.4f, 0.7f);
 
             thud = Noise("vuruş", 0.22f, 0.08f, 90f);
             clink = Noise("taş", 0.18f, 0.6f, 900f);
@@ -60,32 +58,78 @@ namespace BDY
                 dust.Emit(p, 1);
             }
             // Küçük izler voxelde az görünür; kırıntılar vuruşu belli eder.
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < 24; i++)
             {
-                p.position = r.point + UnityEngine.Random.insideUnitSphere * size * 0.3f;
-                p.velocity = (back + Vector3.up * 0.8f + UnityEngine.Random.insideUnitSphere) * (1f + size);
-                p.startSize = Mathf.Clamp(size * 0.12f, 0.012f, 0.3f) * UnityEngine.Random.Range(0.5f, 1.3f);
-                p.startColor = color * UnityEngine.Random.Range(0.75f, 1.1f);
-                debris.Emit(p, 1);
+                var at = r.point + UnityEngine.Random.insideUnitSphere * size * 0.3f;
+                var velocity = (back + Vector3.up * 0.8f + UnityEngine.Random.insideUnitSphere) * (1f + size);
+                Grain(at, velocity, Mathf.Clamp(size * 0.025f, 0.01f, 0.04f), color);
             }
+        }
+
+        /// <summary>Dönerek düşen küçük, köşeli tanecik. Büyük parça ekranda bozuk görüntü gibi durur.</summary>
+        void Grain(Vector3 position, Vector3 velocity, float grain, Color color)
+        {
+            var p = new ParticleSystem.EmitParams
+            {
+                position = position,
+                velocity = velocity,
+                startSize = grain * UnityEngine.Random.Range(0.5f, 1.3f),
+                startColor = color * UnityEngine.Random.Range(0.75f, 1.05f),
+                rotation3D = UnityEngine.Random.rotation.eulerAngles,
+                angularVelocity3D = UnityEngine.Random.insideUnitSphere * 540f,
+            };
+            debris.Emit(p, 1);
+        }
+
+        /// <summary>Düzensiz sekiz yüzlü; küp gibi okunmaz.</summary>
+        static Mesh Pebble()
+        {
+            Vector3[] tips =
+            {
+                new Vector3(0.6f, 0.05f, 0.1f), new Vector3(-0.45f, -0.05f, 0f),
+                new Vector3(0.05f, 0.35f, -0.05f), new Vector3(-0.1f, -0.3f, 0.05f),
+                new Vector3(0f, 0.1f, 0.5f), new Vector3(0.1f, -0.05f, -0.4f),
+            };
+            var vertices = new Vector3[24];
+            var triangles = new int[24];
+            for (int face = 0; face < 8; face++)
+            {
+                int x = face & 1, y = (face >> 1) & 1, z = (face >> 2) & 1;
+                bool mirrored = ((x + y + z) & 1) != 0;
+                vertices[face * 3] = tips[x];
+                vertices[face * 3 + 1] = tips[mirrored ? 4 + z : 2 + y];
+                vertices[face * 3 + 2] = tips[mirrored ? 2 + y : 4 + z];
+            }
+            for (int i = 0; i < triangles.Length; i++) triangles[i] = i;
+            var mesh = new Mesh { name = "Kırıntı", vertices = vertices, triangles = triangles };
+            mesh.RecalculateNormals();
+            return mesh;
         }
 
         void OnFlow(List<float4> flow)
         {
             if (flow.Count == 0) return;
             var color = config.sand.color;
-            var p = new ParticleSystem.EmitParams();
-            int count = Mathf.Min(flow.Count, 6);
             float total = 0;
             for (int i = 0; i < flow.Count; i++) total += flow[i].w;
+            // Büyük göçükte daha çok yerden dökülür.
+            int count = Mathf.Min(flow.Count, 4 + Mathf.RoundToInt(total / 4000f), 24);
+            var p = new ParticleSystem.EmitParams();
             for (int i = 0; i < count; i++)
             {
                 var f = flow[UnityEngine.Random.Range(0, flow.Count)];
-                p.position = (Vector3)f.xyz + UnityEngine.Random.insideUnitSphere * 0.2f;
-                p.velocity = UnityEngine.Random.insideUnitSphere * 0.3f;
-                p.startSize = UnityEngine.Random.Range(0.15f, 0.5f);
-                p.startColor = new Color(color.r, color.g, color.b, 0.25f);
-                dust.Emit(p, 1);
+                var at = (Vector3)f.xyz + UnityEngine.Random.insideUnitSphere * 0.3f;
+                if (i % 3 == 0)
+                {
+                    p.position = at;
+                    p.velocity = Vector3.down * 0.4f + UnityEngine.Random.insideUnitSphere * 0.3f;
+                    p.startSize = UnityEngine.Random.Range(0.3f, 0.8f);
+                    p.startColor = new Color(color.r, color.g, color.b, 0.22f);
+                    dust.Emit(p, 1);
+                }
+                for (int k = 0; k < 5; k++)
+                    Grain(at + UnityEngine.Random.insideUnitSphere * 0.25f,
+                          Vector3.down * 0.8f + UnityEngine.Random.insideUnitSphere * 0.5f, 0.035f, color);
             }
             flowing = Mathf.Max(flowing, Mathf.Clamp01(total / 20000f));
         }
@@ -109,6 +153,7 @@ namespace BDY
             main.gravityModifier = gravity;
             main.maxParticles = 2000;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startRotation3D = mesh != null;
             var emission = system.emission;
             emission.enabled = false;
             var shape = system.shape;
@@ -119,6 +164,7 @@ namespace BDY
             {
                 renderer.renderMode = ParticleSystemRenderMode.Mesh;
                 renderer.mesh = mesh;
+                renderer.alignment = ParticleSystemRenderSpace.World;
                 renderer.enableGPUInstancing = false;
             }
             system.Play();

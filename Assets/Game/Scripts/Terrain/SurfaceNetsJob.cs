@@ -55,6 +55,7 @@ namespace BDY
                 if (f >= 128) filled++;
             }
             if (filled == 0 || filled == P * P * P) return;
+            Smooth(first, fill, mat);
             CloseGaps(first, fill, mat);
 
             var cellVertex = new NativeArray<int>(C * C * C, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
@@ -136,6 +137,52 @@ namespace BDY
                     Skirt(fill, first, c2, c3, s, p3);
                     Skirt(fill, first, c3, c0, p3, p0);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Kayan kum hücre hücre taşındığı için ham yüzey diken diken görünür. Görüntüde doluluk
+        /// komşularıyla (her eksende 1-2-1) yumuşatılır; voxeller değişmez, kaya keskin kalır.
+        /// Komşu chunk'lar aynı sonucu bulsun diye pencere dışı dünyadan okunur.
+        /// </summary>
+        void Smooth(int3 first, NativeArray<byte> fill, NativeArray<byte> mat)
+        {
+            const int W = P + 2;
+            var a = new NativeArray<int>(W * W * W, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+            var b = new NativeArray<int>(W * W * W, Allocator.Temp, NativeArrayOptions.UninitializedMemory);
+            for (int z = 0; z < W; z++)
+            for (int y = 0; y < W; y++)
+            for (int x = 0; x < W; x++)
+            {
+                var p = new int3(x, y, z) - 1;
+                byte f;
+                if (math.all(p >= 0) && math.all(p < P)) f = fill[S(p)];
+                else voxels.ReadForMesh(first + p, out f, out _);
+                a[x + W * (y + W * z)] = f;
+            }
+
+            // Eksen eksen: her geçiş bir sonrakinin ihtiyaç duyduğu kenar payını da hesaplar.
+            for (int axis = 0; axis < 3; axis++)
+            {
+                int step = axis == 0 ? 1 : axis == 1 ? W : W * W;
+                int3 low = new int3(1, axis < 1 ? 0 : 1, axis < 2 ? 0 : 1);
+                for (int z = low.z; z < W - low.z; z++)
+                for (int y = low.y; y < W - low.y; y++)
+                for (int x = low.x; x < W - low.x; x++)
+                {
+                    int i = x + W * (y + W * z);
+                    b[i] = a[i - step] + 2 * a[i] + a[i + step];
+                }
+                (a, b) = (b, a);
+            }
+
+            for (int z = 0; z < P; z++)
+            for (int y = 0; y < P; y++)
+            for (int x = 0; x < P; x++)
+            {
+                int s = S(new int3(x, y, z));
+                if (fill[s] > 0 && mat[s] == VoxelMaterial.Rock) continue;
+                fill[s] = (byte)((a[x + 1 + W * (y + 1 + W * (z + 1))] + 32) / 64);
             }
         }
 

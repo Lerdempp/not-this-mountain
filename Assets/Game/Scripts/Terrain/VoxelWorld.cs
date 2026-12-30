@@ -10,44 +10,21 @@ namespace BDY
     /// <summary>Voxel verisi, kazma ve kum simülasyonu. Sahneden bağımsızdır.</summary>
     public unsafe partial class VoxelWorld : IDisposable
     {
-        public const int MaxSandChunks = 400;
-        public const int MaxRollReach = 12;
-        /// <summary>Kayan kumun bir adımda alabileceği en uzun yol (hücre).</summary>
-        public int RollReach = MaxRollReach;
 
         public VoxelAccess access;
         public readonly HillShape hill;
-        /// <summary>Uyanık chunk'lar (sırada bekleyen ya da o an işlenen).</summary>
-        public readonly HashSet<int> active = new HashSet<int>();
         /// <summary>Kazıyla değişen, mesh'i hemen yenilenecek chunk'lar.</summary>
         public readonly HashSet<int> dirty = new HashSet<int>();
         /// <summary>Kum akışıyla değişen chunk'lar; mesh'i daha seyrek yenilenir.</summary>
         public readonly HashSet<int> flowDirty = new HashSet<int>();
         /// <summary>Son kum adımında akışın olduğu yerler (xyz konum, w birim).</summary>
         public readonly List<float4> flow = new List<float4>();
-        /// <summary>Bir kum adımında işlenecek en fazla chunk. Aşılırsa kum yavaşlar, kare süresi korunur.</summary>
-        public int SandLimit = MaxSandChunks;
 
         NativeArray<ChunkHeader> chunks;
-        /// <summary>Chunk başına uyanık 8³ bloklar.</summary>
-        NativeArray<ulong> awake;
-        /// <summary>Uyanık chunk'ların sırası: en uzun bekleyen önce işlenir.</summary>
-        readonly Queue<int> waiting = new Queue<int>();
-        readonly List<int> batch = new List<int>();
         readonly List<int> pending = new List<int>();
         readonly float repose;
-        uint tick;
 
-        // Arka planda süren kum adımı.
-        bool sandRunning;
-        NativeArray<int> sandList;
-        NativeArray<ulong> sandBlocks, sandWakes;
-        NativeArray<float4> sandFlow;
 
-        public JobHandle SandHandle { get; private set; }
-        public bool SandRunning => sandRunning;
-        /// <summary>Uyanık chunk sayısı, arka planda işlenenler dahil.</summary>
-        public int AwakeChunks => active.Count + (sandRunning ? sandList.Length : 0);
         public long InitialUnits { get; private set; }
         public long RemovedUnits { get; private set; }
         public int StoredChunks { get; private set; }
@@ -67,7 +44,6 @@ namespace BDY
             int across = (int)math.ceil(halfExtent * 2f / chunk);
             var dims = new int3(across, (int)math.ceil((hillHeight + 4f) / chunk), across);
             chunks = new NativeArray<ChunkHeader>(dims.x * dims.y * dims.z, Allocator.Persistent);
-            awake = new NativeArray<ulong>(chunks.Length, Allocator.Persistent);
             access = new VoxelAccess
             {
                 chunks = chunks,
@@ -76,6 +52,7 @@ namespace BDY
                 origin = new float3(-dims.x * chunk * 0.5f, 0f, -dims.z * chunk * 0.5f),
             };
             Generate();
+            CreateSand();
         }
 
         void Generate()
@@ -91,8 +68,8 @@ namespace BDY
                 float3 max = min + chunk;
                 float2 near = math.clamp(float2.zero, min.xz, max.xz);
                 float2 far = math.max(math.abs(min.xz), math.abs(max.xz));
-                float highest = hill.BaseHeight(math.length(near)) + hill.noiseAmplitude;
-                float lowest = hill.BaseHeight(math.length(far)) - hill.noiseAmplitude;
+                float highest = hill.BaseHeight(math.length(near)) + hill.Relief;
+                float lowest = hill.BaseHeight(math.length(far)) - hill.Relief;
 
                 bool touchesRock = false;
                 for (int i = 0; i < HillShape.RockCount; i++)
@@ -103,7 +80,7 @@ namespace BDY
 
                 var h = new ChunkHeader { state = ChunkState.Air };
                 if (max.y + margin < lowest) { h.state = ChunkState.Solid; solid++; }
-                else if ((min.y - margin < highest && highest > hill.noiseAmplitude) || touchesRock) stored.Add(ci);
+                else if ((min.y - margin < highest && highest > hill.Relief) || touchesRock) stored.Add(ci);
                 chunks[ci] = h;
             }
 
@@ -160,12 +137,6 @@ namespace BDY
 
         bool InDims(int3 c) => math.all(c >= 0) && math.all(c < access.dims);
 
-        void Wake(int ci, ulong blocks)
-        {
-            awake[ci] |= blocks;
-            if (active.Add(ci)) waiting.Enqueue(ci);
-        }
-
         /// <summary>Bir işin yazdığı blokları uyandırır ve o chunk'ların mesh'ini kirli sayar.</summary>
         void Remesh(int3 coord, HashSet<int> remesh)
         {
@@ -185,7 +156,7 @@ namespace BDY
                 if (!InDims(neighbour)) continue;
                 int ni = access.ChunkIndex(neighbour);
                 Materialize(ni);
-                Wake(ni, blocks);
+                Wake(ni);
                 remesh.Add(ni);
                 modified.Add(ni);
                 // Görüntüdeki boşluk doldurma 6 voxel öteden etkilenir: üst ve alt komşu da yenilenir.
@@ -289,96 +260,6 @@ namespace BDY
             return total * UnitVolume;
         }
 
-        /// <summary>Kumu bir adım ilerletir ve bekler.</summary>
-        public void TickSand()
-        {
-            ScheduleSand();
-            CompleteSand();
-        }
-
-        /// <summary>Uyanık chunk'lar için bir kum adımını arka planda başlatır.</summary>
-        public void ScheduleSand()
-        {
-            if (sandRunning || waiting.Count == 0) return;
-            tick++;
-
-            batch.Clear();
-            while (batch.Count < SandLimit && waiting.Count > 0) batch.Add(waiting.Dequeue());
-
-            var groups = new List<int>[8];
-            for (int i = 0; i < 8; i++) groups[i] = new List<int>();
-            foreach (int ci in batch)
-            {
-                int3 c = access.ChunkCoord(ci);
-                groups[(c.x & 1) | ((c.y & 1) << 1) | ((c.z & 1) << 2)].Add(ci);
-                // Kum boş komşuya akabilsin.
-                for (int slot = 0; slot < WakeMap.Slots; slot++)
-                {
-                    int3 n = c + WakeMap.Offset(slot);
-                    if (InDims(n) && chunks[access.ChunkIndex(n)].state == ChunkState.Air) Materialize(access.ChunkIndex(n));
-                }
-            }
-
-            int count = batch.Count;
-            sandList = new NativeArray<int>(count, Allocator.TempJob);
-            sandBlocks = new NativeArray<ulong>(count, Allocator.TempJob);
-            sandWakes = new NativeArray<ulong>(count * WakeMap.Slots, Allocator.TempJob);
-            sandFlow = new NativeArray<float4>(count, Allocator.TempJob);
-            JobHandle handle = default;
-            int offset = 0;
-            foreach (var group in groups)
-            {
-                if (group.Count == 0) continue;
-                for (int i = 0; i < group.Count; i++)
-                {
-                    int ci = group[i];
-                    sandList[offset + i] = ci;
-                    sandBlocks[offset + i] = awake[ci];
-                    awake[ci] = 0;
-                    active.Remove(ci);
-                }
-                var job = new SandJob
-                {
-                    voxels = access, repose = repose, tick = tick, rollReach = RollReach,
-                    list = sandList.GetSubArray(offset, group.Count),
-                    blocks = sandBlocks.GetSubArray(offset, group.Count),
-                    wakes = sandWakes.GetSubArray(offset * WakeMap.Slots, group.Count * WakeMap.Slots),
-                    flow = sandFlow.GetSubArray(offset, group.Count),
-                };
-                handle = job.Schedule(group.Count, 1, handle);
-                offset += group.Count;
-            }
-            SandHandle = handle;
-            sandRunning = true;
-        }
-
-        /// <summary>Süren kum adımını bitirir. Kımıldamayan blok uyur.</summary>
-        public void CompleteSand()
-        {
-            if (!sandRunning) return;
-            SandHandle.Complete();
-            sandRunning = false;
-            SandHandle = default;
-
-            flow.Clear();
-            for (int n = 0; n < sandList.Length; n++)
-            {
-                if (sandFlow[n].w <= 0) continue;
-                Touch(sandList[n], sandWakes, n, flowDirty);
-                flow.Add(sandFlow[n]);
-            }
-            Flush();
-            DisposeSand();
-        }
-
-        void DisposeSand()
-        {
-            sandList.Dispose();
-            sandBlocks.Dispose();
-            sandWakes.Dispose();
-            sandFlow.Dispose();
-        }
-
         /// <summary>Bir noktadaki doluluk (0-1), hücreler arasında yumuşatılmış.</summary>
         public float Density(float3 p)
         {
@@ -428,21 +309,10 @@ namespace BDY
             return InitialUnits - RemovedUnits - remaining;
         }
 
-        public void WakeAll()
-        {
-            for (int ci = 0; ci < chunks.Length; ci++)
-                if (chunks[ci].state == ChunkState.Stored) Wake(ci, ulong.MaxValue);
-        }
-
         public void Dispose()
         {
             if (!chunks.IsCreated) return;
-            if (sandRunning)
-            {
-                SandHandle.Complete();
-                sandRunning = false;
-                DisposeSand();
-            }
+            DisposeSand();
             foreach (var h in chunks)
             {
                 if (h.state != ChunkState.Stored) continue;
@@ -450,7 +320,6 @@ namespace BDY
                 UnsafeUtility.Free(h.mat, Allocator.Persistent);
             }
             chunks.Dispose();
-            awake.Dispose();
         }
     }
 }

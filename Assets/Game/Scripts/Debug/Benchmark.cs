@@ -132,7 +132,7 @@ namespace BDY
                 yield return Measure("5 vurus sonrasi kum", 10f, null, false);
                 float settling = Time.time;
                 while (world.AwakeChunks > 0 && Time.time - settling < 120f) yield return null;
-                Line($"Kum, olcum bittikten sonra {N(Time.time - settling, "0.0")} sn daha akti (son kum siniri {world.SandLimit} chunk)");
+                Line($"Kum, olcum bittikten sonra {N(Time.time - settling, "0.0")} sn daha akti");
                 Line($"Korunum hatasi (0 olmali): {world.ConservationError()} birim | uyanik chunk {world.AwakeChunks} | " +
                      $"voxel bellegi {world.VoxelBytes / 1048576} MB | Unity toplam {Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB");
             }
