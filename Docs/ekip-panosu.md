@@ -50,3 +50,9 @@ Biçim: `tarih, kimden → kime: not`
 ## Birlikte karar verilecekler
 
 - El arabasından sonra yük nasıl taşınacak? (`PLAN.md`, açık kararlar)
+- **Çakışmayı önleme önerisi** (Kaan tarafından; Erdem onaylarsa `CLAUDE.md`'ye girer):
+  1. Önce haber, sonra kod: yeni işe başlarken ya da iş el değiştirince yalnız panoyu içeren commit hemen `main`'e gider.
+  2. Her yeni parçaya başlamadan ve push'tan önce `git pull` yapılır, pano okunur.
+  3. Alan sahipliği: Erdem katalog, ekonomi, aletler ve ekran (`Economy`, `UI`, `Data`, `Scripts/Data`); Kaan taşıma ve dünyadaki fizik objeleri (`Scripts/World`, `GameAuthority.Carry.cs`, `GameAuthority.Stones.cs`). Karşı alana girmeden önce panoya yazılır.
+  4. Ortak dosyalara (`GameAuthority.cs`, `Hud.cs`, `ProjectSetup.cs`, `Game.cs`) yalnız küçük bağlantı satırı eklenir; yeni mantık kendi dosyasına yazılır (`partial class`, ör. katalog için `GameAuthority.Shop.cs`).
+  5. Küçük parçalar; testten geçen hemen `main`'e.
