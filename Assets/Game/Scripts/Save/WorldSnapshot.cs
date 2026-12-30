@@ -60,7 +60,7 @@ namespace BDY
             lengths[n] = length + Pack(h.mat, to + length);
         }
 
-        static int Pack([NoAlias] byte* from, [NoAlias] byte* to)
+        internal static int Pack([NoAlias] byte* from, [NoAlias] byte* to)
         {
             int length = 0;
             for (int i = 0; i < VoxelAccess.Volume;)

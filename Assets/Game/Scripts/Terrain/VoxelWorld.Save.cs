@@ -23,6 +23,7 @@ namespace BDY
         void Modify(int ci)
         {
             modified.Add(ci);
+            unsent?.Add(ci);
             packed.Remove(ci);
         }
 

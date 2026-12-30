@@ -229,6 +229,7 @@ namespace BDY
         public void Reset()
         {
             digs.Clear();
+            remoteDigs.Clear();
             uses.Clear();
             puts.Clear();
             Bucket.Empty();
@@ -251,9 +252,10 @@ namespace BDY
             while (uses.Count > 0) Execute(uses.Dequeue());
             while (puts.Count > 0) Execute(puts.Dequeue());
             while (digs.Count > 0) Execute(digs.Dequeue());
+            while (remoteDigs.Count > 0) Execute(remoteDigs.Dequeue());
             if (BucketOnGround) Settle();
             ProcessCarry();
-            UpdateBoulders();
+            if (Forward == null) UpdateBoulders();
             CheckBurial(0);
         }
 
@@ -364,15 +366,8 @@ namespace BDY
             bool slam = CanSlam(request.playerId, request.toolId);
             if (!slam && now < next - 0.05f) return;
 
-            var world = terrain.World;
             float3 direction = math.normalize((float3)request.direction);
-            float range = tool.range + (slam ? 1.5f : 0f);
-            bool ground = world.Raycast(request.origin, direction, range, out var hit);
-            // Kopmuş kaya araziden öndeyse vuruş ona gider.
-            var boulder = AimedBoulder(request.origin, (Vector3)direction,
-                ground ? math.distance((float3)request.origin, hit) : range, out var onBoulder);
-            if (boulder != null) hit = onBoulder;
-            else if (!ground) return;
+            if (!Aim(request.origin, direction, Reach(tool, slam), out var hit, out var boulder)) return;
 
             bool carries = !IgnoreCargo && request.toolId != DoomToolId;
             var cargo = Load(request.playerId, request.toolId);
@@ -384,30 +379,58 @@ namespace BDY
             nextAllowed[request.playerId] = math.max(next, now - 0.05f) + Interval(request.playerId, request.toolId);
             if (slam) slammed.Add(request.playerId);
 
-            float volume = tool.VolumePerHit(levels) * MasteryBoost(request.playerId, request.toolId, request.charge, slam);
+            float volume = tool.VolumePerHit(levels) * MasteryBoost(tool, Mastered(request.playerId, request.toolId), request.charge, slam);
             if (carries) volume = math.min(volume, (float)cargo.Free);
-            float depth = math.pow(volume * 3f / (2f * math.PI), 1f / 3f) * 0.3f;
-            // Kuma vurulduysa alet yanındaki, üstündeki kayayı almaz; kayayı kazmak için kayaya vurulur.
-            float rockFactor = boulder == null && world.IsRock(hit + direction * (world.access.voxel * 0.5f))
-                ? tool.RockFactor(levels) : 0f;
-            float rockShare = 1f;
-            double removed = boulder != null
-                ? ChipBoulder(boulder, hit, volume * tool.RockFactor(levels))
-                : world.Dig(hit + direction * depth, direction, tool.shapeAxes, tool.shapeExponent,
-                    volume, rockFactor, out rockShare);
-            if (carries)
+            if (Forward != null)
             {
-                float share = rockShare;
-                double kept = BreakOff(request.playerId, removed, ref share, hit, direction);
-                cargo.Add(kept, share);
+                Forward(new RemoteDig { request = request, levels = levels, slam = slam, room = carries ? (float)cargo.Free : float.MaxValue });
+                return;
             }
-
-            Fling(request.playerId, request.toolId, hit, direction);
-
-            Dug?.Invoke(new DigResult
+            double removed = Cut(tool, levels, direction, hit, boulder, volume, out float rockShare);
+            Collect(new DigResult
             {
                 request = request, tool = tool, point = hit, volume = (float)removed, rockShare = rockShare,
             });
+        }
+
+        static float Reach(ToolDefinition tool, bool slam) => tool.range + (slam ? 1.5f : 0f);
+
+        /// <summary>Vuruşun değdiği yer. Kopmuş kaya araziden öndeyse vuruş ona gider.</summary>
+        bool Aim(Vector3 origin, float3 direction, float range, out float3 hit, out Boulder boulder)
+        {
+            bool ground = terrain.World.Raycast(origin, direction, range, out hit);
+            boulder = AimedBoulder(origin, (Vector3)direction, ground ? math.distance((float3)origin, hit) : range, out var onBoulder);
+            if (boulder != null) hit = onBoulder;
+            return ground || boulder != null;
+        }
+
+        /// <summary>Araziden ya da kopmuş kayadan volume kadar koparır.</summary>
+        double Cut(ToolDefinition tool, UpgradeLevels levels, float3 direction, float3 hit, Boulder boulder, float volume, out float rockShare)
+        {
+            var world = terrain.World;
+            rockShare = 1f;
+            if (boulder != null) return ChipBoulder(boulder, hit, volume * tool.RockFactor(levels));
+            float depth = math.pow(volume * 3f / (2f * math.PI), 1f / 3f) * 0.3f;
+            // Kuma vurulduysa alet yanındaki, üstündeki kayayı almaz; kayayı kazmak için kayaya vurulur.
+            float rockFactor = world.IsRock(hit + direction * (world.access.voxel * 0.5f)) ? tool.RockFactor(levels) : 0f;
+            return world.Dig(hit + direction * depth, direction, tool.shapeAxes, tool.shapeExponent, volume, rockFactor, out rockShare);
+        }
+
+        /// <summary>Kazılan alete dolar, taş kopabilir, vuruş duyurulur.</summary>
+        void Collect(DigResult result)
+        {
+            int player = result.request.playerId, toolId = result.request.toolId;
+            if (!IgnoreCargo && toolId != DoomToolId)
+            {
+                var cargo = Load(player, toolId);
+                float share = result.rockShare;
+                double kept = BreakOff(player, result.volume, ref share, result.point, result.request.direction);
+                // Ağda yanıt beklerken atılan vuruşlar aletin sınırını aşmasın.
+                if (Forward != null) kept = math.min(kept, cargo.Free);
+                cargo.Add(kept, share);
+            }
+            Fling(player, toolId, result.point, result.request.direction);
+            Dug?.Invoke(result);
         }
     }
 }

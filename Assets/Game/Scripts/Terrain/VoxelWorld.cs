@@ -159,6 +159,7 @@ namespace BDY
                 Wake(ni);
                 remesh.Add(ni);
                 Modify(ni);
+                if (unsent != null) urgent.Add(ni);
                 // Görüntüdeki boşluk doldurma 6 voxel öteden etkilenir: üst ve alt komşu da yenilenir.
                 if ((blocks & 0xFFFFUL) != 0 && neighbour.y > 0) Remesh(neighbour - new int3(0, 1, 0), remesh);
                 if ((blocks >> 48) != 0) Remesh(neighbour + new int3(0, 1, 0), remesh);
@@ -328,6 +329,7 @@ namespace BDY
         {
             if (!chunks.IsCreated) return;
             DisposeSand();
+            TrackChanges(false);
             foreach (var h in chunks)
             {
                 if (h.state != ChunkState.Stored) continue;

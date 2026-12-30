@@ -80,7 +80,7 @@ namespace BDY
                     DetachedUnits += fills[i];
                 }
                 fallen.Add(new DetachedRock { min = min, grid = rock });
-                RemeshBox(min, min + rock.size - 1);
+                RemeshBox(min, min + rock.size - 1, dirty);
                 start = end;
             }
 
@@ -102,13 +102,13 @@ namespace BDY
         /// Voxel kutusunun görüntüsünü etkilediği chunk'lar yeniden çizilir. Boşluk doldurma yukarı
         /// aşağı 6 voxel öteden etkilenir.
         /// </summary>
-        void RemeshBox(int3 min, int3 max)
+        void RemeshBox(int3 min, int3 max, HashSet<int> remesh)
         {
             int3 a = (min - new int3(2, 6, 2)) >> 5, b = (max + new int3(2, 6, 2)) >> 5;
             for (int y = a.y; y <= b.y; y++)
             for (int z = a.z; z <= b.z; z++)
             for (int x = a.x; x <= b.x; x++)
-                Remesh(new int3(x, y, z), dirty);
+                Remesh(new int3(x, y, z), remesh);
         }
 
         /// <summary>

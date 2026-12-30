@@ -13,7 +13,8 @@
 | Kaan | Kum ve kaya performansı: Kaan elle oynadı, beğendi; **`main`de** | `kaan/kum-performans` | `Scripts/Terrain` (`VoxelWorld.Flow.cs`, `SandFlowJobs.cs`, `SurfaceNetsJob.cs`, `VoxelTerrain.cs`, `RockGrid*.cs`, `RockMesher.cs`), `World/Boulder.cs` |
 | Kaan | Kare takılmaları (otomatik kayıt, kaya uyanması, collider bekleme): Kaan elle oynadı, beğendi; **`main`de** | `kaan/kare-takilmalari` | `Scripts/Save`, `Game.Save.cs`, `VoxelWorld.Save.cs`, `VoxelTerrain.cs`, `World/Boulder.cs`, testler |
 | Kaan | FPS sınırı ayarı: Kaan elle denedi, beğendi; **`main`de** | `kaan/fps-siniri` | `UI/Settings.cs` (yeni), `Game.cs` ve `Hud.cs`'te birer küçük satır, `SettingsPlayTests.cs` |
-| Kaan | **Aşama 3 başladı:** Steam'le oda kurma, kodla katılma, arkadaşı görme. Yazıldı, testler geçti; Steam odası açılıyor (Kaan denedi), iki kişilik Steam denemesi Erdem'i bekliyor | `kaan/coop-baglanti` | `Scripts/Net` (yeni), `Packages/manifest.json`, `BDY.Game.asmdef`; `Game.cs`, `Game.Save.cs`, `Settings.cs`, `ToolUser.cs`, `PlayerController.cs`'te küçük satırlar |
+| Kaan | **Aşama 3 başladı:** Steam'le oda kurma, kodla katılma, arkadaşı görme. Yazıldı, testler geçti; Steam odası açılıyor (Kaan denedi), iki kişilik Steam denemesi Erdem'i bekliyor | `main`'de | `Scripts/Net` (yeni), `Packages/manifest.json`, `BDY.Game.asmdef`; `Game.cs`, `Game.Save.cs`, `Settings.cs`, `ToolUser.cs`, `PlayerController.cs`'te küçük satırlar |
+| Kaan | Ortak kazı: arazi, kum ve iri kayalar ev sahibinde hesaplanıp misafirlere gidiyor. Yazıldı, testler geçti; iki kişilik Steam denemesi bekliyor | `main`'de (kopyası `kaan/coop-arazi`) | `Net/WorldSync.cs`, `Net/PacketStream.cs`, `VoxelWorld.Net.cs`, `GameAuthority.Remote.cs`, `Game.Coop.cs` (yeni); `GameAuthority.cs`, `Boulder.cs`, `Game.Save.cs`'te değişiklik |
 
 ## Kaan'ın işi (Claude'u için)
 
@@ -66,6 +67,8 @@ Biçim: `tarih, kimden → kime: not`
 - 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Esc ekranına FPS sınırı eklendi (`UI/Settings.cs`; varsayılan 144, bilgisayara özel, `PlayerPrefs`). FPS ölçerken "Sınırsız" seçin, yoksa F1 en çok sınırı gösterir. Kaan'ın ricası: `main`'i çekip çok kazılmış tepede F1'deki FPS'i yazar mısınız, hedef donanım sizde.
 
 - 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Kaan co-op'a Steam'le başlamaya karar verdi (Erdem uyuyordu; itirazı varsa konuşsunlar). Aşama 2'nin 20 dakikalık bitiş testi hâlâ açık. İki paket eklendi (Netcode for GameObjects 3.3.1, topluluğun Facepunch Steam eklentisi, sürümü sabitlenmiş); ilk açılış birkaç dakika sürer. Bağlantı `Net/NetSession.cs`'te, Steam odası `Net/SteamRoom.cs`'te. Ağdan giden verinin biçimi değişirse `NetSession.Protocol` artırılmalı. Şimdilik **yalnız konum ve eldeki alet** gidiyor; tepe, para ve taşlar henüz ortak değil. Sırada kazmanın ve arazinin senkronu var, `GameAuthority`'ye dokunacak: o dosyada işin varsa panoya yaz. Kod kutusuna yazarken tuşlar kapanmalı: yeni tuş eklersen `Coop.Typing`'e bak.
+
+- 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Co-op'un iki parçası da `main`'de; işe başlamadan çek. Gerçek iki kişilik Steam denemesi **henüz yapılmadı**. Büyük sorun çıkarsa co-op'tan önceki son hâl `5f1b25e`; geri dönüş geçmişi silmeden `git revert` ile yapılsın. Kural: araziyi, kumu ve kayaları **yalnız ev sahibi** değiştirir; misafirde `GameAuthority.Forward` doludur ve kazma oraya gider. Araziye yazan yeni kod chunk'ı `Modify` ile bildirmeli, yoksa ne kayda ne ağa gider. Her makinede `playerId` 0 kendi oyuncusudur; `Dug` artık arkadaşın vuruşunda da çağrılır, kendine ait iş yapan `playerId != 0` ise çıkmalı. Para, aletler, küçük taşlar, kova ve araba **henüz ortak değil**: misafir odaya boş kasayla girer, çıkınca kendi kaydına döner.
 
 ## Birlikte karar verilecekler
 

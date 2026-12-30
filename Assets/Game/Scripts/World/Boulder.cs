@@ -42,6 +42,12 @@ namespace BDY
         const float GroundReach = 0.5f;         // zemin bu kadar yakında değişirse uyanır (m)
         float voxel, wake;
         bool groundChanged;
+        bool follows;                           // misafirde: hareketi ev sahibi hesaplar
+        Vector3 targetPosition;
+        Quaternion targetRotation;
+        const float FollowSharpness = 16f;
+        /// <summary>Voxelleri her değiştiğinde artar.</summary>
+        public int Version { get; private set; }
         const float WakeGap = 0.05f;            // kayalar aynı karede değil, sırayla uyanır (sn)
         static float lastWake;
         MeshFilter filter;
@@ -81,6 +87,7 @@ namespace BDY
         /// <summary>Voxeller değişti: ağırlık merkezi, görüntü ve çarpışma yeniden kurulur.</summary>
         public void Rebuild()
         {
+            Version++;
             float3 pivot = Grid.Centre() * voxel;
             // Voxeller dünyada yerinde kalsın: merkez kaydıysa obje de kayar.
             var position = transform.position + transform.rotation * (Vector3)(pivot - Pivot);
@@ -144,6 +151,27 @@ namespace BDY
             StampedTime = Time.time;
         }
 
+        /// <summary>Misafirde: kaya kendi fiziğiyle değil, ev sahibinden gelen yere göre durur.</summary>
+        public void Follow(Vector3 position, Quaternion rotation)
+        {
+            if (!follows)
+            {
+                follows = true;
+                Body.interpolation = RigidbodyInterpolation.None;
+                Body.isKinematic = true;
+            }
+            targetPosition = position;
+            targetRotation = rotation;
+        }
+
+        void Update()
+        {
+            if (!follows) return;
+            float blend = 1f - Mathf.Exp(-FollowSharpness * Time.deltaTime);
+            transform.SetPositionAndRotation(Vector3.Lerp(transform.position, targetPosition, blend),
+                Quaternion.Slerp(transform.rotation, targetRotation, blend));
+        }
+
         void OnGroundChanged(Bounds area)
         {
             if (groundChanged) return;
@@ -153,7 +181,7 @@ namespace BDY
 
         void FixedUpdate()
         {
-            if (terrain == null || terrain.World == null) return;
+            if (follows || terrain == null || terrain.World == null) return;
             var p = Body.position;
             // Altı kazılınca uyuyan kaya havada kalmasın. Boş yere uyandırmak pahalıdır: iri kayanın
             // zeminle bütün temasları baştan hesaplanır.
@@ -174,7 +202,7 @@ namespace BDY
 
         void OnCollisionEnter(Collision collision)
         {
-            if (collision.contactCount == 0) return;
+            if (follows || collision.contactCount == 0) return;
             var contact = collision.GetContact(0);
             float speed = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, contact.normal));
             if (speed < LoudSpeed) return;

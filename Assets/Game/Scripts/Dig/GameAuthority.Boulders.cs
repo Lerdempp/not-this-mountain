@@ -67,6 +67,9 @@ namespace BDY
             boulder.MarkStamped();
         }
 
+        /// <summary>Misafirde: ev sahibinde kalmayan kaya.</summary>
+        public void RemoveShown(Boulder boulder) => Remove(boulder);
+
         void Remove(Boulder boulder)
         {
             terrain.World.Unstamp(boulder.Stamped);

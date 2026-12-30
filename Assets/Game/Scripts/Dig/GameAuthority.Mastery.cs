@@ -17,10 +17,11 @@ namespace BDY
         /// <summary>İki vuruş arası süre; ustalık kısaltabilir.</summary>
         public float Interval(int playerId, int toolId)
         {
-            var tool = Tool(toolId);
-            float interval = tool.Interval(Levels(playerId, toolId));
-            return Mastered(playerId, toolId) ? interval * tool.masteryInterval : interval;
+            return Interval(Tool(toolId), Levels(playerId, toolId), Mastered(playerId, toolId));
         }
+
+        static float Interval(ToolDefinition tool, UpgradeLevels levels, bool mastered) =>
+            tool.Interval(levels) * (mastered ? tool.masteryInterval : 1f);
 
         /// <summary>Zıplayıp saplama hazır mı: her zıplayışta bir kez.</summary>
         public bool CanSlam(int playerId, int toolId)
@@ -34,10 +35,9 @@ namespace BDY
         }
 
         /// <summary>Bu vuruşun hacim çarpanı.</summary>
-        float MasteryBoost(int playerId, int toolId, float charge, bool slam)
+        static float MasteryBoost(ToolDefinition tool, bool mastered, float charge, bool slam)
         {
-            if (!Mastered(playerId, toolId)) return 1f;
-            var tool = Tool(toolId);
+            if (!mastered) return 1f;
             switch (tool.visual)
             {
                 case ToolVisual.SteelShovel: return slam ? tool.masteryVolume : 1f;

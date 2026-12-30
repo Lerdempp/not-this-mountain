@@ -97,6 +97,8 @@ namespace BDY
             var eye = game.Player.Eye;
             // Adlar başka bilgisayardan gelir: biçim kodu çalıştırılmaz.
             label ??= new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleCenter, richText = false };
+            if (game.Net.State == NetState.Client && !game.Sync.Ready)
+                GUI.Label(new Rect(0, Screen.height * 0.4f, Screen.width, 24), $"Tepe alınıyor… %{game.Sync.Progress * 100:0}", label);
             foreach (var pair in bodies)
             {
                 if (!game.Net.Players.TryGetValue(pair.Key, out var player)) continue;

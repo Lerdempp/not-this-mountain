@@ -39,6 +39,7 @@ namespace BDY
 
         void OnDug(DigResult r)
         {
+            if (r.request.playerId != 0) return;
             var authority = game.Authority;
             float interval = r.tool.Interval(authority.Levels(r.request.playerId, r.request.toolId));
             if (r.request.toolId != measuredTool || Time.time - lastHit > interval + 0.3f)

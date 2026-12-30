@@ -15,7 +15,7 @@ namespace BDY
 
         float nextSave;
         bool persist;
-        bool Persists => persist && !Net.SharesDisk;
+        bool Persists => persist && !Net.SharesDisk && !Visiting;
 
         void StartSaving()
         {
@@ -48,7 +48,24 @@ namespace BDY
             if (Persists) Save(SaveFile.DefaultPath, true);
         }
 
-        public void Save(string path, bool wait)
+        /// <summary>Oyunun bir andaki hâli; arazi sıkışık durur, yazılırken açılır.</summary>
+        class SaveData
+        {
+            public MemoryStream head, tail;
+            public WorldSnapshot world;
+
+            public void WriteTo(Stream file)
+            {
+                head.WriteTo(file);
+                using (var writer = new BinaryWriter(file, System.Text.Encoding.UTF8, true)) world.Write(writer);
+                tail.WriteTo(file);
+            }
+        }
+
+        /// <summary>Arazi arka planda açılıp yazılır; oyun yalnız durumun alındığı kısa anda bekler.</summary>
+        public void Save(string path, bool wait) => SaveFile.Write(path, Capture().WriteTo, wait);
+
+        SaveData Capture()
         {
             var head = new MemoryStream();
             using (var writer = new BinaryWriter(head, System.Text.Encoding.UTF8, true))
@@ -69,19 +86,18 @@ namespace BDY
                 writer.Write(Player.Yaw);
                 writer.Write(User.ToolId);
             }
-            // Arazi arka planda açılıp yazılır; oyun yalnız yukarıdaki kısa anda bekler.
-            SaveFile.Write(path, file =>
-            {
-                head.WriteTo(file);
-                using (var writer = new BinaryWriter(file, System.Text.Encoding.UTF8, true)) world.Write(writer);
-                tail.WriteTo(file);
-            }, wait);
+            return new SaveData { head = head, world = world, tail = tail };
         }
 
         public bool Load(string path)
         {
             var data = SaveFile.Read(path);
-            if (data == null) return false;
+            return data != null && Load(data, path);
+        }
+
+        /// <summary>path yalnız dosyadan yüklenirken verilir.</summary>
+        bool Load(byte[] data, string path = null)
+        {
             try
             {
                 using var reader = new BinaryReader(new MemoryStream(data));
@@ -99,7 +115,7 @@ namespace BDY
                 if (version < 3)
                 {
                     // Eski kazı yeni şekle uymaz: para ve aletler kalır, tepe baştan kurulur.
-                    File.Copy(path, path + ".eski-tepe", true);
+                    if (path != null) File.Copy(path, path + ".eski-tepe", true);
                     Terrain.Build(config, VoxelSize);
                     Spawn();
                 }

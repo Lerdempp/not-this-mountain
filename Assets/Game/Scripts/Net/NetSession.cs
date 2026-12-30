@@ -39,7 +39,7 @@ namespace BDY
     {
         public const int MaxPlayers = 4;
         /// <summary>Ağdan giden verinin biçimi değişince artırılır; eski sürüm odaya giremez.</summary>
-        const int Protocol = 1;
+        const int Protocol = 2;
         const int MaxName = 32;
         const float SendInterval = 1f / 20f, ConnectTimeout = 20f;
         const string PoseMessage = "bdy.konum", RosterMessage = "bdy.liste";
@@ -59,6 +59,11 @@ namespace BDY
         public Func<PlayerPose> LocalPose;
         /// <summary>Testte farklı sürümü denemek için.</summary>
         public string Version;
+
+        /// <summary>Ağ açıldı; mesajlar şimdi dinlenmeye başlanabilir.</summary>
+        public event Action Opened;
+        /// <summary>Ev sahibinde: misafir girdi ya da çıktı.</summary>
+        public event Action<ulong> Joined, Left;
 
         NetworkManager manager;
         readonly Dictionary<ulong, string> names = new Dictionary<ulong, string>();
@@ -110,7 +115,7 @@ namespace BDY
             Launch(CreateLocal(port), "Misafir", false);
         }
 
-        public void Leave() => Close("Odadan çıktın.");
+        public void Leave(string reason = "Odadan çıktın.") => Close(reason);
 
         bool Begin(string status)
         {
@@ -174,6 +179,7 @@ namespace BDY
             }
             manager.CustomMessagingManager.RegisterNamedMessageHandler(PoseMessage, OnPose);
             manager.CustomMessagingManager.RegisterNamedMessageHandler(RosterMessage, OnRoster);
+            Opened?.Invoke();
             if (!host) return true;
             State = NetState.Host;
             Status = "";
@@ -226,7 +232,9 @@ namespace BDY
             if (manager == null) return;
             if (manager.IsServer)
             {
-                if (State == NetState.Host) SendRoster();
+                if (State != NetState.Host || id == manager.LocalClientId) return;
+                SendRoster();
+                Joined?.Invoke(id);
                 return;
             }
             State = NetState.Client;
@@ -239,6 +247,7 @@ namespace BDY
             if (manager.IsServer)
             {
                 if (names.Remove(id) && State == NetState.Host) SendRoster();
+                Left?.Invoke(id);
                 return;
             }
             string reason = manager.DisconnectReason;
@@ -295,6 +304,15 @@ namespace BDY
                 if (id != except && id != manager.LocalClientId) targets.Add(id);
             return targets.Count > 0;
         }
+
+        public void Listen(string message, CustomMessagingManager.HandleNamedMessageDelegate handler) =>
+            manager.CustomMessagingManager.RegisterNamedMessageHandler(message, handler);
+
+        public void Send(string message, ulong to, FastBufferWriter writer, NetworkDelivery delivery) =>
+            manager.CustomMessagingManager.SendNamedMessage(message, to, writer, delivery);
+
+        /// <summary>Ev sahibi: yetişemeyen misafiri çıkarır.</summary>
+        public void Kick(ulong id, string reason) => manager.DisconnectClient(id, reason);
 
         void SendPose(ulong owner, PlayerPose pose)
         {

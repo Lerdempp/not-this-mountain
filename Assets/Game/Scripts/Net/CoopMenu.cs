@@ -76,7 +76,7 @@ namespace BDY
             }
             GUILayout.BeginHorizontal();
             if (net.Code != "" && GUILayout.Button("Kodu kopyala", GUILayout.Height(30))) GUIUtility.systemCopyBuffer = net.Code;
-            if (GUILayout.Button(net.InRoom ? "Odadan çık" : "Vazgeç", GUILayout.Height(30))) Act(net.Leave);
+            if (GUILayout.Button(net.InRoom ? "Odadan çık" : "Vazgeç", GUILayout.Height(30))) Act(() => net.Leave());
             GUILayout.EndHorizontal();
         }
 

@@ -323,6 +323,10 @@ namespace BDY
             bakeIds.Dispose();
         }
 
+        /// <summary>Misafirde: ev sahibinde akan ve dökülen kumun görünüşü ve sesi.</summary>
+        public void ShowFlow(List<float4> flow) => FlowTicked?.Invoke(flow);
+        public void ShowFall(List<SandDrop> drops) => FallTicked?.Invoke(drops);
+
         public void ReportGround(Bounds area) => GroundChanged?.Invoke(area);
 
         void ReportGround(ChunkView view) =>

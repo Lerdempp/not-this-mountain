@@ -62,10 +62,7 @@ namespace BDY
             Catalog.Init(this);
             Settings = gameObject.AddComponent<Settings>();
             Settings.Init(this);
-            Net = gameObject.AddComponent<NetSession>();
-            gameObject.AddComponent<CoopView>().Init(this);
-            Coop = gameObject.AddComponent<CoopMenu>();
-            Coop.Init(this);
+            StartCoop();
 
             gameObject.AddComponent<DigFeedback>().Init(Player, Authority, Terrain, config);
             gameObject.AddComponent<Hud>().Init(this);
@@ -118,6 +115,7 @@ namespace BDY
             if (Coop.Typing) return;
             if (money.WasPressedThisFrame()) Authority.GiveTestMoney(500);
             if (mastery.WasPressedThisFrame()) Authority.GiveTestMastery(0);
+            if (Visiting) return;   // tepeyi ancak ev sahibi sıfırlar
             if (reset.WasPressedThisFrame())
             {
                 SaveBeforeReset();

@@ -47,8 +47,11 @@ namespace BDY
             var back = -r.request.direction;
 
             hits.pitch = r.tool.soundPitch * UnityEngine.Random.Range(0.9f, 1.1f);
-            hits.PlayOneShot(rock ? clink : thud, Mathf.Clamp(0.35f + size * 0.4f, 0.3f, 1f));
-            player.Shake(r.tool.shake);
+            // Arkadaşın vuruşu uzaklığa göre duyulur, bizim ekranı sallamaz.
+            bool mine = r.request.playerId == 0;
+            float near = mine ? 1f : Mathf.Clamp01(1f - Vector3.Distance(player.transform.position, r.point) / 40f);
+            hits.PlayOneShot(rock ? clink : thud, near * Mathf.Clamp(0.35f + size * 0.4f, 0.3f, 1f));
+            if (mine) player.Shake(r.tool.shake);
 
             var p = new ParticleSystem.EmitParams();
             for (int i = 0; i < 8; i++)
