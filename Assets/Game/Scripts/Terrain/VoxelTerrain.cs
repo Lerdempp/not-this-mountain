@@ -51,6 +51,8 @@ namespace BDY
         public event Action<List<DetachedRock>> RocksDetached;
         /// <summary>Kamera dışında collider'ı güncel tutulacak yerler (yuvarlanan kayaların çevresi).</summary>
         public Func<Vector3, bool> AlsoNear;
+        /// <summary>Bu kutudaki zemin değişti; üstünde duran kaya uyanıp yeniden dengelensin.</summary>
+        public event Action<Bounds> GroundChanged;
         public int Triangles { get; private set; }
 
         readonly Dictionary<int, ChunkView> views = new Dictionary<int, ChunkView>();
@@ -105,7 +107,7 @@ namespace BDY
             meshLimit = BatchSize;
             while (World.dirty.Count > 0 || meshingCount > 0 || staged.Count > 0 || baking.Count > 0)
             {
-                FinishBake();
+                FinishBake(true);
                 FinishMeshing();
                 if (World.dirty.Count == 0) Show(true);
                 ScheduleBake();
@@ -116,14 +118,14 @@ namespace BDY
         void Update()
         {
             if (World == null) return;
-            FinishBake();
-
+            FinishBake(false);
 
             bool meshed = meshingCount > 0;
             watch.Restart();
             FinishMeshing();
             double meshMs = watch.Elapsed.TotalMilliseconds;
-            if (staged.Count > 0 && (World.dirty.Count == 0 || ++stagedFrames >= MaxStagedFrames)) Show(false);
+            // Collider'ı hazırlanan mesh görünen mesh'tir; o bitmeden yenisi gösterilirse yazılacak yedek kalmaz.
+            if (staged.Count > 0 && baking.Count == 0 && (World.dirty.Count == 0 || ++stagedFrames >= MaxStagedFrames)) Show(false);
 
             // Süren kum adımı beklenmez; kazma gibi voxel yazan istekler gerekirse kendisi bitirir.
             if (World.SandHandle.IsCompleted) World.CompleteSand();
@@ -269,6 +271,7 @@ namespace BDY
                     view.collider.sharedMesh = null;
                     stale.Remove(view);
                     view.go.SetActive(false);
+                    ReportGround(view);
                     continue;
                 }
                 view.visual = target;
@@ -303,20 +306,27 @@ namespace BDY
             bakeHandle = new BakeJob { meshes = bakeIds }.Schedule(baking.Count, 1);
         }
 
-        void FinishBake()
+        /// <summary>Hazır collider'ları takar. wait değilse süren iş beklenmez, sonraki kareye kalır.</summary>
+        void FinishBake(bool wait)
         {
-            if (baking.Count == 0) return;
+            if (baking.Count == 0 || !wait && !bakeHandle.IsCompleted) return;
             bakeHandle.Complete();
             foreach (var (view, mesh) in baking)
             {
                 view.solid = mesh;
                 view.collider.sharedMesh = view.meshes[mesh];
+                ReportGround(view);
                 if (view.visual == mesh) stale.Remove(view);
                 else stale.Add(view);
             }
             baking.Clear();
             bakeIds.Dispose();
         }
+
+        public void ReportGround(Bounds area) => GroundChanged?.Invoke(area);
+
+        void ReportGround(ChunkView view) =>
+            ReportGround(new Bounds(view.center, Vector3.one * (World.access.voxel * VoxelAccess.Size)));
 
         ChunkView CreateView(int ci)
         {

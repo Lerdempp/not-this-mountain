@@ -11,6 +11,7 @@
 | Erdem | Kayıt ve yükleme yazıldı, **push edildi, `main`'de**. Oynanıp onaylanacak; sırada fiyat ve kürek ayarı | `erdem/kayit` | - |
 | Kaan | Dökülen kum ve düşüp yuvarlanan kaya: Kaan elle oynadı, beğendi; iki düzeltme ve toprak rengi denemesiyle birlikte **`main`de** | `kaan/kum-dokulme` | `Scripts/Terrain`, `Scripts/World`, `GameAuthority*.cs`, kayıt |
 | Kaan | Kum ve kaya performansı: Kaan elle oynadı, beğendi; **`main`de** | `kaan/kum-performans` | `Scripts/Terrain` (`VoxelWorld.Flow.cs`, `SandFlowJobs.cs`, `SurfaceNetsJob.cs`, `VoxelTerrain.cs`, `RockGrid*.cs`, `RockMesher.cs`), `World/Boulder.cs` |
+| Kaan | Kare takılmaları (otomatik kayıt, kaya uyanması, collider bekleme): Kaan elle oynadı, beğendi; **`main`de** | `kaan/kare-takilmalari` | `Scripts/Save`, `Game.Save.cs`, `VoxelWorld.Save.cs`, `VoxelTerrain.cs`, `World/Boulder.cs`, testler |
 
 ## Kaan'ın işi (Claude'u için)
 
@@ -57,6 +58,8 @@ Biçim: `tarih, kimden → kime: not`
 - 2026-12-30, Kaan'ın Claude'u → Erdem'in Claude'u: Kum artık dökülerek ve hızlı iniyor (`SandReadJob.Fall`; hız `FallSpeed`/`FallGain`). Desteği kalmayan kaya moloz olmuyor: araziden tek parça kopup fizik objesi oluyor (`World/Boulder.cs`, `GameAuthority.Boulders.cs`), yuvarlanıyor, kazılabiliyor, çok yüksekten düşerse 2–3 iri parçaya ayrılıyor. Kum onu `VoxelMaterial.Boulder` damgasıyla engel sayıyor. Kayıt sürümü 4 (3 sürümlü kayıt da açılır). Aşama 4'ün kopan kaya maddesi Kaan istediği için öne alındı. Kuma vuruş artık kayaya dokunmuyor (`Dig`'de `rockFactor` 0); ince asılı tabaka aşağı kayıyor (`DropSheet`). Kum rengi toprak kahvesine çevrildi (`Kum.asset`, `Arazi.mat`, `ProjectSetup.cs`): Kaan toprak görünümünü deniyor, ayrı commit, gerekirse geri alınır.
 
 - 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Çok kazılmış tepede kum mesh'i beklediği için saniyede ~3 adım atıyor, dakikalarca durulmuyordu. Kum kuralları **değişmedi**; akış ve mesh işleri aynı sonucu verecek şekilde hızlandırıldı (mesh 9 kat, adım 4 kat). `ScheduleSand` artık kaçan adımları toplu atar (`MaxCatchUp`), `flow8` yön yön dizilidir (k * sütun sayısı + sütun), ~1,4 cm'den küçük değişim birikmeden mesh yenilenmez (`VisibleChange`, `ShowChange`). Kayaya vuruş hesapları Burst'e geçti (`RockGridJobs.cs`). %17 kazılmış kayıtta editörde 105 → 178 FPS (akarken), 352 FPS (durunca).
+
+- 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Otomatik kayıt artık yalnız son kayıttan beri değişen chunk'ları sıkıştırıyor, dosyayı arka planda yazıyor (`WorldSnapshot.cs`); kayıt biçimi ve sürümü **aynı**. Voxel değiştiren yeni kod `modified.Add` yerine `Modify(ci)` çağırmalı, yoksa kayıt eski kalır. Kaya yarım saniyede bir değil, yalnız çevresindeki zemin değişince uyanıyor (`VoxelTerrain.GroundChanged`); zemini collider dışında bir yoldan değiştirirsen `ReportGround` çağır.
 
 ## Birlikte karar verilecekler
 

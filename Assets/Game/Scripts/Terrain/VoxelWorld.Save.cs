@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.IO;
+using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace BDY
@@ -11,29 +13,56 @@ namespace BDY
     /// </summary>
     public unsafe partial class VoxelWorld
     {
+        const int PackBatch = 128;   // aynı anda sıkıştırılan chunk; ayrılan belleği sınırlar
+
+        // Kayda girecek chunk'lar ve son sıkışık hâlleri; hâli olmayan, son kayıttan beri değişmiştir.
         readonly HashSet<int> modified = new HashSet<int>();
+        readonly Dictionary<int, byte[]> packed = new Dictionary<int, byte[]>();
 
-        /// <summary>Arazinin kayıtta kaplayacağı yaklaşık yer.</summary>
-        public int SaveBytes => modified.Count * (VoxelAccess.Volume * 2 + 4) + 16;
+        /// <summary>Chunk'ın voxelleri değişti: kayda girer.</summary>
+        void Modify(int ci)
+        {
+            modified.Add(ci);
+            packed.Remove(ci);
+        }
 
-        public void Write(BinaryWriter writer)
+        /// <summary>Arazinin şu anki hâli. Yalnız son kayıttan beri değişen chunk'lar yeniden sıkıştırılır.</summary>
+        public WorldSnapshot Snapshot()
         {
             CompleteSand();
-            writer.Write(RemovedUnits);
-            var list = new List<int>();
+            var all = new List<int>();
+            var changed = new List<int>();
             foreach (int ci in modified)
-                if (chunks[ci].state == ChunkState.Stored) list.Add(ci);
-            writer.Write(list.Count);
-            var buffer = new byte[VoxelAccess.Volume];
-            foreach (int ci in list)
             {
-                writer.Write(ci);
-                var h = chunks[ci];
-                fixed (byte* to = buffer) UnsafeUtility.MemCpy(to, h.fill, VoxelAccess.Volume);
-                writer.Write(buffer);
-                fixed (byte* to = buffer) UnsafeUtility.MemCpy(to, h.mat, VoxelAccess.Volume);
-                writer.Write(buffer);
+                if (chunks[ci].state != ChunkState.Stored) continue;
+                all.Add(ci);
+                if (!packed.ContainsKey(ci)) changed.Add(ci);
             }
+            Pack(changed);
+
+            var result = new WorldSnapshot { removedUnits = RemovedUnits, chunks = all.ToArray(), packed = new byte[all.Count][] };
+            for (int n = 0; n < all.Count; n++) result.packed[n] = packed[all[n]];
+            return result;
+        }
+
+        void Pack(List<int> changed)
+        {
+            if (changed.Count == 0) return;
+            int most = math.min(changed.Count, PackBatch);
+            var output = new NativeArray<byte>(most * PackChunksJob.MaxBytes, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            var lengths = new NativeArray<int>(most, Allocator.TempJob);
+            var list = new NativeArray<int>(most, Allocator.TempJob);
+            for (int start = 0; start < changed.Count; start += most)
+            {
+                int count = math.min(most, changed.Count - start);
+                for (int n = 0; n < count; n++) list[n] = changed[start + n];
+                new PackChunksJob { chunks = chunks, list = list, output = output, lengths = lengths }.Schedule(count, 1).Complete();
+                for (int n = 0; n < count; n++)
+                    packed[list[n]] = output.GetSubArray(n * PackChunksJob.MaxBytes, lengths[n]).ToArray();
+            }
+            output.Dispose();
+            lengths.Dispose();
+            list.Dispose();
         }
 
         /// <summary>Yeni üretilmiş tepenin üstüne kaydedilmiş hâli yazar.</summary>
@@ -56,7 +85,7 @@ namespace BDY
                 // Kaya objelerinin işareti onlar yüklenince yeniden konur.
                 for (int i = 0; i < VoxelAccess.Volume; i++)
                     if (h.mat[i] == VoxelMaterial.Boulder) h.mat[i] = VoxelMaterial.Sand;
-                modified.Add(ci);
+                Modify(ci);
                 dirty.Add(ci);
                 // Kayarken kaydedildiyse kum kaldığı yerden akar; durgunsa hemen geri uyur.
                 Wake(ci);

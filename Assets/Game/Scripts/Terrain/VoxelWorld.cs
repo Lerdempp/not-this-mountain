@@ -158,7 +158,7 @@ namespace BDY
                 Materialize(ni);
                 Wake(ni);
                 remesh.Add(ni);
-                modified.Add(ni);
+                Modify(ni);
                 // Görüntüdeki boşluk doldurma 6 voxel öteden etkilenir: üst ve alt komşu da yenilenir.
                 if ((blocks & 0xFFFFUL) != 0 && neighbour.y > 0) Remesh(neighbour - new int3(0, 1, 0), remesh);
                 if ((blocks >> 48) != 0) Remesh(neighbour + new int3(0, 1, 0), remesh);

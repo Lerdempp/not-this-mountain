@@ -39,7 +39,11 @@ namespace BDY
         public event Action<Vector3, float> Hit;
 
         VoxelTerrain terrain;
+        const float GroundReach = 0.5f;         // zemin bu kadar yakında değişirse uyanır (m)
         float voxel, wake;
+        bool groundChanged;
+        const float WakeGap = 0.05f;            // kayalar aynı karede değil, sırayla uyanır (sn)
+        static float lastWake;
         MeshFilter filter;
         Mesh mesh, hull;
 
@@ -49,6 +53,7 @@ namespace BDY
             var boulder = new GameObject("Kaya").AddComponent<Boulder>();
             boulder.Grid = grid;
             boulder.terrain = terrain;
+            terrain.GroundChanged += boulder.OnGroundChanged;
             boulder.voxel = terrain.World.access.voxel;
             boulder.Stamped = new NativeList<int3>(Allocator.Persistent);
             boulder.filter = boulder.gameObject.AddComponent<MeshFilter>();
@@ -88,6 +93,8 @@ namespace BDY
             filter.sharedMesh = mesh;
             if (!Planes.IsCreated) Planes = new NativeArray<float4>(HullDirections, Allocator.Persistent);
             hull = Hull(mesh, Planes);
+            // Bu kayanın üstünde duran başka kaya da dengesini yeniden bulsun.
+            if (Shape.sharedMesh != null) terrain.ReportGround(Shape.bounds);
             Shape.sharedMesh = null;
             Shape.sharedMesh = hull;
 
@@ -137,12 +144,27 @@ namespace BDY
             StampedTime = Time.time;
         }
 
+        void OnGroundChanged(Bounds area)
+        {
+            if (groundChanged) return;
+            area.Expand(GroundReach * 2f);
+            groundChanged = area.Intersects(Shape.bounds);
+        }
+
         void FixedUpdate()
         {
             if (terrain == null || terrain.World == null) return;
             var p = Body.position;
-            // Altı kazılınca uyuyan kaya havada kalmasın.
-            if ((wake += Time.fixedDeltaTime) > 0.5f) { wake = 0; Body.WakeUp(); }
+            // Altı kazılınca uyuyan kaya havada kalmasın. Boş yere uyandırmak pahalıdır: iri kayanın
+            // zeminle bütün temasları baştan hesaplanır.
+            wake += Time.fixedDeltaTime;
+            if (groundChanged && wake > 0.5f && Mathf.Abs(Time.fixedTime - lastWake) >= WakeGap)
+            {
+                lastWake = Time.fixedTime;
+                wake = 0;
+                groundChanged = false;
+                Body.WakeUp();
+            }
             if (p.y < -5f)
             {
                 Body.position = new Vector3(p.x, terrain.World.hill.peak + Radius, p.z);
@@ -162,6 +184,11 @@ namespace BDY
 
         void OnDestroy()
         {
+            if (terrain != null)
+            {
+                terrain.GroundChanged -= OnGroundChanged;
+                if (Shape != null) terrain.ReportGround(Shape.bounds);
+            }
             if (mesh != null) Destroy(mesh);
             if (hull != null) Destroy(hull);
             if (Stamped.IsCreated) Stamped.Dispose();

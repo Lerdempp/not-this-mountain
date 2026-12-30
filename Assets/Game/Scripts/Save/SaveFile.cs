@@ -17,7 +17,7 @@ namespace BDY
         public static string DefaultPath => Path.Combine(Application.persistentDataPath, "kayit.bdy");
         public static string Backup(string path) => path + ".yedek";
 
-        public static void Write(string path, byte[] data, int length, bool wait)
+        public static void Write(string path, Action<Stream> write, bool wait)
         {
             writing.Wait();
             writing = Task.Run(() =>
@@ -25,7 +25,7 @@ namespace BDY
                 var temp = path + ".yeni";
                 using (var file = File.Create(temp))
                 using (var zip = new GZipStream(file, System.IO.Compression.CompressionLevel.Fastest))
-                    zip.Write(data, 0, length);
+                    write(zip);
                 if (File.Exists(path)) File.Replace(temp, path, Backup(path));
                 else File.Move(temp, path);
             });

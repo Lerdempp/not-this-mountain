@@ -88,6 +88,27 @@ namespace BDY.PlayTests
 
 
         [UnityTest]
+        public IEnumerator SleepingBoulderWakesOnlyWhenItsGroundChanges()
+        {
+            var world = game.Terrain.World;
+            var top = new Vector3(0, world.hill.Height(0, 0), 0);
+            var boulder = Ball(top + Vector3.up * 1.1f, 1f);
+            yield return Wait(2f);
+            for (float until = Time.time + 25f; world.AwakeChunks > 0 && Time.time < until;) yield return null;
+            yield return Wait(1f);
+            boulder.Body.Sleep();
+            for (float until = Time.time + 1.5f; Time.time < until;)
+            {
+                yield return null;
+                Assert.That(boulder.Body.IsSleeping(), Is.True, "zemin değişmeden uyanmamalı");
+            }
+            float height = boulder.Body.position.y;
+            yield return DigNow((float3)boulder.Body.position - new float3(0, 2f, 0), new float3(1.5f, 1.4f, 1.5f), 40f);
+            yield return Wait(4f);
+            Assert.That(boulder.Body.position.y, Is.LessThan(height - 0.5f), "altı kazılınca düşmeli");
+        }
+
+        [UnityTest]
         public IEnumerator BoulderCanBeDug()
         {
             authority.GrantAll(0);

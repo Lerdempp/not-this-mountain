@@ -86,7 +86,7 @@ namespace BDY
 
             foreach (int ci in changed)
             {
-                modified.Add(ci);
+                Modify(ci);
                 Wake(ci);
             }
             Flush();
@@ -170,7 +170,7 @@ namespace BDY
         {
             foreach (int ci in stampedChunks)
             {
-                modified.Add(ci);
+                Modify(ci);
                 Wake(ci);
             }
             stampedChunks.Clear();

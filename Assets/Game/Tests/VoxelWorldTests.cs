@@ -133,6 +133,41 @@ namespace BDY.Tests
         }
 
         [Test]
+        public void SnapshotKeepsEveryVoxelAcrossSaves()
+        {
+            // İkinci kayıt yalnız değişenleri yeniden sıkıştırır; arada değişen hiçbir şey eski kalmamalı.
+            for (int round = 0; round < 3; round++)
+            {
+                Dig(Surface(8f + round * 6f, 36f), 60f);
+                for (int i = 0; i < 20; i++) world.TickSand();
+
+                var data = new System.IO.MemoryStream();
+                using (var writer = new System.IO.BinaryWriter(data, System.Text.Encoding.UTF8, true)) world.Snapshot().Write(writer);
+                data.Position = 0;
+                using var copy = new VoxelWorld(Voxel, 30f, 34f);
+                copy.Read(new System.IO.BinaryReader(data));
+
+                Assert.That(copy.RemovedUnits, Is.EqualTo(world.RemovedUnits));
+                var size = world.access.VoxelDims;
+                int different = 0;
+                for (int y = 0; y < size.y; y++)
+                for (int z = 0; z < size.z; z++)
+                for (int x = 0; x < size.x; x++)
+                {
+                    var g = new int3(x, y, z);
+                    int ci = world.access.ChunkIndex(g >> 5);
+                    if (world.access.chunks[ci].state != ChunkState.Stored) continue;
+                    world.access.ReadForMesh(g, out byte fill, out byte mat);
+                    copy.access.ReadForMesh(g, out byte copyFill, out byte copyMat);
+                    // Kopyada hiç açılmamış dolu chunk için malzeme bilinmez, doluluk bilinir.
+                    bool opened = copy.access.chunks[ci].state == ChunkState.Stored;
+                    if (fill != copyFill || opened && mat != copyMat) different++;
+                }
+                Assert.That(different, Is.Zero, $"{round + 1}. kayıt");
+            }
+        }
+
+        [Test]
         public void HugeDigSettlesWithoutFloatingSand()
         {
             for (int i = 0; i < 4; i++) Dig(Surface(8f, 36f) - new float3(0, i * 3f, 0), 500f);

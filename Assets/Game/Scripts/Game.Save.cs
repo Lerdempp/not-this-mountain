@@ -49,14 +49,17 @@ namespace BDY
 
         public void Save(string path, bool wait)
         {
-            // Akış baştan yeterince büyük: büyürken kopyalanmasın.
-            var data = new MemoryStream(Terrain.World.SaveBytes + 4096);
-            using (var writer = new BinaryWriter(data, System.Text.Encoding.UTF8, true))
+            var head = new MemoryStream();
+            using (var writer = new BinaryWriter(head, System.Text.Encoding.UTF8, true))
             {
                 writer.Write(SaveMagic);
                 writer.Write(SaveVersion);
                 writer.Write(VoxelSize);
-                Terrain.World.Write(writer);
+            }
+            var world = Terrain.World.Snapshot();
+            var tail = new MemoryStream();
+            using (var writer = new BinaryWriter(tail, System.Text.Encoding.UTF8, true))
+            {
                 Authority.Write(writer);
                 var position = Player.transform.position;
                 writer.Write(position.x);
@@ -65,7 +68,13 @@ namespace BDY
                 writer.Write(Player.Yaw);
                 writer.Write(User.ToolId);
             }
-            SaveFile.Write(path, data.GetBuffer(), (int)data.Length, wait);
+            // Arazi arka planda açılıp yazılır; oyun yalnız yukarıdaki kısa anda bekler.
+            SaveFile.Write(path, file =>
+            {
+                head.WriteTo(file);
+                using (var writer = new BinaryWriter(file, System.Text.Encoding.UTF8, true)) world.Write(writer);
+                tail.WriteTo(file);
+            }, wait);
         }
 
         public bool Load(string path)

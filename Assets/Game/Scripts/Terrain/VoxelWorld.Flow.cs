@@ -283,7 +283,7 @@ namespace BDY
         {
             int2 c = grid.TileCoord(t);
             for (int y = low / VoxelAccess.Size; y <= high / VoxelAccess.Size; y++)
-                modified.Add(access.ChunkIndex(new int3(c.x, y, c.y)));
+                Modify(access.ChunkIndex(new int3(c.x, y, c.y)));
         }
 
         // Bir voxelin görüntüyü etkilediği uzaklık: yumuşatma ve eğim; dökülürken ayrıca boşluk doldurma.
