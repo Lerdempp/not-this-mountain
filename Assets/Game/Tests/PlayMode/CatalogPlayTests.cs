@@ -21,8 +21,13 @@ namespace BDY.PlayTests
                 yield return Stand(box + new Vector3(0, 0.1f, 1.8f), box);
                 yield return Use();
                 Assert.IsTrue(authority.ContainerOwned(i));
+                if (authority.BucketOnGround) yield return Stand(authority.BucketPosition + new Vector3(0, 0.1f, 1.6f), authority.BucketPosition);
+                yield return Shot($"kap{i + 1}");
             }
             Assert.IsNotNull(authority.Barrow);
+            var gap = authority.Barrow.transform.position - authority.BucketPosition;
+            gap.y = 0;
+            Assert.Greater(gap.magnitude, 1.2f, "araba sepetin içinde belirmemeli");
             Assert.IsTrue(authority.HasContainer);
             Assert.AreEqual(2, authority.Bucket.Capacity, 1e-6, "sepet de takımda kalır");
             Assert.AreEqual(5000 - 30 - 400 - 2000, authority.Money, 1e-6);

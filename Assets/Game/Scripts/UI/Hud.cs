@@ -71,7 +71,7 @@ namespace BDY
             var world = game.Terrain.World;
             double percent = world.RemovedPercent;
             string text = "Yok edilen: %" + percent.ToString(percent <= 0 ? "0" : percent < 0.01 ? "0.000000" : "0.0000", Turkish);
-            Shadowed(new Rect(0, 12, Screen.width, 50), text, big);
+            if (!game.Catalog.Open) Shadowed(new Rect(0, 12, Screen.width, 50), text, big);
 
             GUI.Label(new Rect(Screen.width / 2f - 4, Screen.height / 2f - 12, 20, 20), "·", big.fontSize > 0 ? small : big);
 
@@ -84,7 +84,7 @@ namespace BDY
             if (game.Authority.Mastered(0, game.User.ToolId)) tools += $"  ★ {tool.masteryName}";
             Shadowed(new Rect(16, Screen.height - 34, Screen.width, 30), tools, small);
 
-            Shadowed(new Rect(16, 12, 460, 220),
+            if (!game.Catalog.Open) Shadowed(new Rect(16, 12, 460, 220),
                 "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q bırak · Tab katalog\n1-7 alet · Esc imleç\n" +
                 "K test küreği (geçici) · V voxel boyutu\nR her şeyi sıfırla · F1 ölçümler · F2 para · F3 tüm ustalıklar", small);
 

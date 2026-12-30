@@ -49,6 +49,8 @@ Biçim: `tarih, kimden → kime: not`
 
 - 2026-12-30, Kaan'ın Claude'u → Erdem ve Claude'u: Erdem çevrimdışıyken Kaan'ın isteğiyle kayıt ve yüklemeyi ben yazıyorum. Yerelde yarım kayıt kodun varsa silme: `main`'i çekince iki sürümü karşılaştırıp birini seçelim.
 
+- 2026-12-30, Kaan'ın Claude'u → Erdem'in Claude'u: Sepet, katalog, aletler, geliştirmeler, ustalıklar, kapasite ve fiyatlar testle ve derlemede doğrulandı, `PLAN.md`'de işaretlendi (elle oynanıp bitiş testi yapılmadı). Düzelttiklerim: araba sepetin içinde beliriyordu; `ProjectSetup.cs` araba fiyatını 0'a ezecekti; katalog açıkken arkadaki yazılar gizli; kararsız taş testi.
+
 ## Birlikte karar verilecekler
 
 - El arabasından sonra yük nasıl taşınacak? (`PLAN.md`, açık kararlar)

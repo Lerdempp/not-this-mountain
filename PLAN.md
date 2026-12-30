@@ -170,17 +170,17 @@ Bitiş testi: Oyuncu elden küreğe ve el arabasına kadar 20 dakika sıkılmada
 
 - [x] Elde malzeme taşıma
 - [x] Doluluk göstergeli kova
-- [ ] Büyük sepet (kovadan büyük, el arabasından küçük)
+- [x] Büyük sepet (kovadan büyük, el arabasından küçük)
 - [x] Fizikli el arabası
 - [x] Yerden alınan ve bırakılan büyük taşlar
 - [x] Satış noktası ve malzeme fiyatları
 - [x] Ortak kasa
-- [ ] Şirket kataloğu ve gökten düşen kutu
-- [ ] Diğer Rushmore aletleri: çelik kürek, dev kürek, roketli kürek, Kıyamet Küreği
-- [ ] Alet geliştirmeleri satın alma (Genişlik, Hız, Güç) ve görünüm değişimi
-- [ ] Ustalık özellikleri
-- [ ] Kazma hızıyla birlikte büyüyen taşıma kapasitesi
-- [ ] Alet, geliştirme ve malzeme fiyatları
+- [x] Şirket kataloğu ve gökten düşen kutu
+- [x] Diğer Rushmore aletleri: çelik kürek, dev kürek, roketli kürek, Kıyamet Küreği
+- [x] Alet geliştirmeleri satın alma (Genişlik, Hız, Güç) ve görünüm değişimi
+- [x] Ustalık özellikleri
+- [x] Kazma hızıyla birlikte büyüyen taşıma kapasitesi
+- [x] Alet, geliştirme ve malzeme fiyatları
 - [ ] Kayıt ve yükleme: arazi, para, aletler
 
 ### Aşama 3: Co-op

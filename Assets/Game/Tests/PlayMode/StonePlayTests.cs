@@ -22,15 +22,19 @@ namespace BDY.PlayTests
             var world = game.Terrain.World;
             world.hill.Rock(0, out var center, out var radius);
             var top = (Vector3)center + Vector3.up * radius.y;
+            int hits = 0; float rock = 0; var lastHit = Vector3.zero;
+            authority.Dug += r => { hits++; rock += r.volume * r.rockShare; lastHit = r.point; };
 
             for (int i = 0; i < 40 && authority.Stones.Count == 0; i++)
             {
                 authority.Load(0, 2).Empty();
                 game.Player.Teleport(top + new Vector3(0, 0.2f, 1f), 180f, 60f);
-                authority.Submit(new DigRequest { playerId = 0, toolId = 2, origin = top + Vector3.up * 1.5f, direction = Vector3.down });
+                // Hep aynı yere vurunca dar bir kuyu açılıp ışın dibe yetişmiyor; vuruş yeri gezdirilir.
+                var shift = new Vector3((i % 5 - 2) * 0.35f, 0, (i / 5 % 4 - 1.5f) * 0.35f);
+                authority.Submit(new DigRequest { playerId = 0, toolId = 2, origin = top + shift + Vector3.up * 1.5f, direction = Vector3.down });
                 yield return Wait(0.9f);
             }
-            Assert.Greater(authority.Stones.Count, 0, "kaya kazınca taş kopmalı");
+            Assert.Greater(authority.Stones.Count, 0, $"kaya kazınca taş kopmalı: {hits} vuruş, {rock:0.000} m³ kaya, son isabet {lastHit}, tepe {top}");
             yield return Wait(2.5f);
             var stone = authority.Stones[0];
             Assert.Greater(stone.transform.position.y, 1f, "taş arazinin içinden düşmemeli");

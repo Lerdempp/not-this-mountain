@@ -311,7 +311,10 @@ namespace BDY
             shop.DeliverContainer(box.containerId);
             if (box.containerId == config.containers.Length)
             {
-                AddBarrow(config.wheelbarrow, box.position, 180f);
+                // Kutu yerdeki sepetin yerine düşmüş olabilir; araba onun içinde belirmesin.
+                var spot = box.position;
+                if (BucketOnGround && (BucketPosition - spot).sqrMagnitude < 2.25f) spot = BucketPosition + Vector3.left * 1.6f;
+                AddBarrow(config.wheelbarrow, spot, 180f);
                 Notice?.Invoke("El arabası takımın!");
                 return;
             }

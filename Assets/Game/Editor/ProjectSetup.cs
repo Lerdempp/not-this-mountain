@@ -78,7 +78,6 @@ namespace BDY.EditorTools
                 c.visual = ContainerVisual.Wheelbarrow;
                 c.price = 2000f;
                 c.capacity = 5f;
-                c.price = 0f;
                 c.moveFactor = 0.8f;
             });
 
