@@ -9,7 +9,7 @@
 | Kişi | İş | Dal | Ana dosyalar |
 | --- | --- | --- | --- |
 | Erdem | Kayıt ve yükleme yazıldı, **push edildi, `main`'de**. Oynanıp onaylanacak; sırada fiyat ve kürek ayarı | `erdem/kayit` | - |
-| Kaan | Dökülen kum ve düşüp yuvarlanan kaya: Kaan elle oynadı, beğendi; push edildi (`main`e alınmadı). İki düzeltme ve toprak rengi denemesi de push edildi | `kaan/kum-dokulme` | `Scripts/Terrain`, `Scripts/World`, `GameAuthority*.cs`, kayıt |
+| Kaan | Dökülen kum ve düşüp yuvarlanan kaya: Kaan elle oynadı, beğendi; iki düzeltme ve toprak rengi denemesiyle birlikte **`main`de** | `kaan/kum-dokulme` | `Scripts/Terrain`, `Scripts/World`, `GameAuthority*.cs`, kayıt |
 
 ## Kaan'ın işi (Claude'u için)
 
