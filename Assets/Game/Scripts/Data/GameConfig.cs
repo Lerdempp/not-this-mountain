@@ -30,7 +30,6 @@ namespace BDY
         public Vector2 stoneVolume = new Vector2(0.05f, 0.18f);
         [Tooltip("Aynı anda dünyada durabilecek taş sayısı")]
         public int maxStones = 40;
-        [Tooltip("Patron kaşığı toplam bu kadar satıştan sonra yollar (₺)")] public float spoonGiftSales = 60f;
 
         [Header("Geçici performans testi (K tuşu)")]
         public ToolDefinition doomShovelTest;

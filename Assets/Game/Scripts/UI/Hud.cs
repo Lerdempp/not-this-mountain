@@ -69,6 +69,17 @@ namespace BDY
             small ??= new GUIStyle(GUI.skin.label) { fontSize = 16, richText = true };
 
             var world = game.Terrain.World;
+            // Göz kumun içindeyse perde: yeraltından dışarısı görünmez.
+            var eye = game.Player.Eye.transform;
+            if (world.Density(eye.position) >= 0.5f || world.Density(eye.position + eye.forward * 0.15f) >= 0.5f)
+            {
+                var previous = GUI.color;
+                var sand = game.Config.sand.color * 0.22f;
+                sand.a = 1f;
+                GUI.color = sand;
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                GUI.color = previous;
+            }
             double percent = world.RemovedPercent;
             string text = "Yok edilen: %" + percent.ToString(percent <= 0 ? "0" : percent < 0.01 ? "0.000000" : "0.0000", Turkish);
             if (!game.Catalog.Open) Shadowed(new Rect(0, 12, Screen.width, 50), text, big);

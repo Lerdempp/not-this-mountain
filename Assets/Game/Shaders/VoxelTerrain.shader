@@ -13,6 +13,8 @@ Shader "BDY/VoxelTerrain"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
+            // Kum içinden bakınca gökyüzü görünmesin: arka yüzler de çizilir.
+            Cull Off
 
             HLSLPROGRAM
             #pragma vertex Vert
@@ -55,8 +57,10 @@ Shader "BDY/VoxelTerrain"
                 return o;
             }
 
-            half4 Frag(Varyings i) : SV_Target
+            half4 Frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
+                // Arka yüz = yerin içi. Etekler (color.g) iki yandan da yüzey gibi aydınlanır.
+                if (!front && i.color.g < 0.5) return half4(_SandColor.rgb * 0.22, 1);
                 float3 n = normalize(i.normal);
                 // Katman çizgileri ve tanecik, kazılan derinliği okunur kılar.
                 float grain = ValueNoise(i.world * 22.0) * 0.16 + ValueNoise(i.world * 3.1) * 0.14 + ValueNoise(i.world * 0.35) * 0.12;

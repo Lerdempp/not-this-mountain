@@ -23,9 +23,12 @@ namespace BDY
         const int C = P - 1;                  // hücre sayısı
         const float SkirtDepth = 3f;          // voxel
         const int MaxGap = 6;                 // görüntüde kapatılan en uzun boşluk (voxel)
+        const float KeepOpen = 3f;            // m
 
         public VoxelAccess voxels;
         public int chunk;
+        /// <summary>Kameranın yakınında boşluk doldurulmaz: içinde durulan alçak oyuk kapanmasın.</summary>
+        public float3 eye;
         public NativeList<TerrainVertex> vertices;
         public NativeList<int> indices;
 
@@ -128,10 +131,10 @@ namespace BDY
                     if (a) { Triangle(c0, c1, c2); Triangle(c0, c2, c3); }
                     else { Triangle(c0, c2, c1); Triangle(c0, c3, c2); }
                     int3 p0 = s - u - v, p1 = s - v, p3 = s - u;
-                    Skirt(c0, c1, p0, p1);
-                    Skirt(c1, c2, p1, s);
-                    Skirt(c2, c3, s, p3);
-                    Skirt(c3, c0, p3, p0);
+                    Skirt(fill, first, c0, c1, p0, p1);
+                    Skirt(fill, first, c1, c2, p1, s);
+                    Skirt(fill, first, c2, c3, s, p3);
+                    Skirt(fill, first, c3, c0, p3, p0);
                 }
             }
         }
@@ -161,7 +164,11 @@ namespace BDY
 
                     if (f < 128) { gap++; continue; }
                     if (floor && gap > 0 && gap <= MaxGap && m == VoxelMaterial.Sand)
-                        for (int k = math.max(y - gap, 0); k < math.min(y, P); k++) fill[S(new int3(x, k, z))] = 192;
+                        for (int k = math.max(y - gap, 0); k < math.min(y, P); k++)
+                        {
+                            var centre = voxels.origin + ((float3)(first + new int3(x, k, z)) + 0.5f) * voxels.voxel;
+                            if (math.distancesq(centre, eye) > KeepOpen * KeepOpen) fill[S(new int3(x, k, z))] = 192;
+                        }
                     floor = true;
                     gap = 0;
                 }
@@ -170,23 +177,35 @@ namespace BDY
 
         /// <summary>
         /// Komşu chunk'lar farklı anlarda yenilendiğinde aralarında açılan yarığı, sınır kenarından
-        /// zeminin içine inen iki yüzlü bir etek örter.
+        /// zeminin içine inen bir etek örter.
         /// </summary>
-        void Skirt(int a, int b, int3 cellA, int3 cellB)
+        void Skirt(NativeArray<byte> fill, int3 first, int a, int b, int3 cellA, int3 cellB)
         {
             bool3 low = (cellA == 1) & (cellB == 1), high = (cellA == C - 2) & (cellB == C - 2);
             if (!math.any(low | high)) return;
-            int under = vertices.Length;
-            for (int n = 0; n < 2; n++)
-            {
-                var vertex = vertices[n == 0 ? a : b];
-                vertex.position -= vertex.normal * (SkirtDepth * voxels.voxel);
-                vertices.Add(vertex);
-            }
-            Triangle(a, b, under + 1);
-            Triangle(a, under + 1, under);
-            Triangle(b, a, under);
-            Triangle(b, under, under + 1);
+            float depth = SkirtDepth * voxels.voxel;
+            var top0 = vertices[a];
+            var top1 = vertices[b];
+            var end0 = top0;
+            var end1 = top1;
+            end0.position -= end0.normal * depth;
+            end1.position -= end1.normal * depth;
+            // İnce duvarda etek öbür yandaki boşluğa sarkmasın.
+            if (!Solid(fill, first, end0.position) || !Solid(fill, first, end1.position)) return;
+            top0.color.g = top1.color.g = end0.color.g = end1.color.g = 255;
+            int at = vertices.Length;
+            vertices.Add(top0);
+            vertices.Add(top1);
+            vertices.Add(end1);
+            vertices.Add(end0);
+            Triangle(at, at + 1, at + 2);
+            Triangle(at, at + 2, at + 3);
+        }
+
+        bool Solid(NativeArray<byte> fill, int3 first, float3 position)
+        {
+            int3 p = (int3)math.round((position - voxels.origin) / voxels.voxel - 0.5f) - first;
+            return fill[S(math.clamp(p, 0, P - 1))] >= 128;
         }
 
         void Triangle(int a, int b, int c)

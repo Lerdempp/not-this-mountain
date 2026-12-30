@@ -200,17 +200,19 @@ namespace BDY
             yield return new WaitForSeconds(0.3f);
             Line($"Satis sonrasi kasa {N(authority.Money)} TL, kovada {N(cargo.Total)}");
             yield return Shot("t4_satildi");
-            // Patronun hediyesi ve katalog: kutuyu ac, para ver, gelistir.
+            // Katalog: kasik satin al, kutuyu ac, gelistir.
             yield return new WaitForSeconds(3f);
             authority.Reset();
             yield return new WaitForSeconds(0.3f);
             var hand = authority.Load(0, 0);
-            hand.Add(game.Config.spoonGiftSales / game.Config.sand.pricePerCubicMeter, 0);   // hediye esigi
+            hand.Add(0.03, 0);
             game.Player.Teleport(new Vector3(3f, 0.1f, 63f), 180f, 20f);
             yield return new WaitForSeconds(0.3f);
             authority.Submit(new UseRequest());
+            authority.GiveTestMoney(game.Config.tools[1].price);
+            authority.Submit(new BuyRequest { toolId = 1 });
             yield return new WaitForSeconds(3f);
-            Line($"Hediye kutusu: {authority.Deliveries.Count}, kasik bizde: {authority.Owns(0, 1)}");
+            Line($"Kasik kutusu: {authority.Deliveries.Count}, kasik bizde: {authority.Owns(0, 1)}");
             game.Player.Teleport(authority.Deliveries[0].position + new Vector3(0, 0.1f, 1.8f), 180f, 30f);
             yield return new WaitForSeconds(0.5f);
             yield return Shot("t5_kutu");

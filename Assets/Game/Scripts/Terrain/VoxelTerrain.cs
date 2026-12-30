@@ -91,7 +91,12 @@ namespace BDY
                 if (!vertices[i].IsCreated) vertices[i] = new NativeList<TerrainVertex>(Allocator.Persistent);
                 if (!indices[i].IsCreated) indices[i] = new NativeList<int>(Allocator.Persistent);
             }
-            // İlk kurulum tek karede tamamlanır ve bütün collider'lar hazırlanır.
+            MeshEverything();
+        }
+
+        /// <summary>Bekleyen bütün mesh ve collider işlerini tek karede bitirir (kurulum ve yükleme).</summary>
+        public void MeshEverything()
+        {
             meshLimit = BatchSize;
             while (World.dirty.Count > 0 || meshingCount > 0 || baking.Count > 0)
             {
@@ -176,7 +181,11 @@ namespace BDY
             {
                 meshing[i] = order[i];
                 World.dirty.Remove(order[i]);
-                var job = new SurfaceNetsJob { voxels = World.access, chunk = order[i], vertices = vertices[i], indices = indices[i] };
+                var job = new SurfaceNetsJob
+                {
+                    voxels = World.access, chunk = order[i], vertices = vertices[i], indices = indices[i],
+                    eye = Camera.main != null ? (float3)Camera.main.transform.position : new float3(0, -1000, 0),
+                };
                 // Mesh, süren kum adımı bittikten sonra okur.
                 meshHandle = JobHandle.CombineDependencies(meshHandle, job.Schedule(World.SandHandle));
             }
