@@ -66,9 +66,7 @@ namespace BDY
 
             var tool = authority.Tool(ToolId);
             var levels = authority.Levels(0, ToolId);
-            bool busy = authority.Held(0)?.Definition.needsBothHands == true;
-            model.gameObject.SetActive(!busy);
-            if (!busy && (AutoDig || (locked && dig.IsPressed())) && Time.time >= nextSwing)
+            if ((AutoDig || (locked && dig.IsPressed())) && Time.time >= nextSwing)
             {
                 nextSwing = Mathf.Max(nextSwing, Time.time - 0.05f) + tool.Interval(levels);
                 swing = 1f;

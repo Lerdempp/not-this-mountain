@@ -167,7 +167,7 @@ Bitiş testi: Oyuncu elden küreğe ve el arabasına kadar 20 dakika sıkılmada
 
 - [ ] Elde malzeme taşıma
 - [ ] Doluluk göstergeli kova
-- [x] Büyük sepet (kovadan büyük, el arabasından küçük)
+- [ ] Büyük sepet (kovadan büyük, el arabasından küçük)
 - [ ] Fizikli el arabası
 - [ ] Yerden alınan ve bırakılan büyük taşlar
 - [ ] Satış noktası ve malzeme fiyatları

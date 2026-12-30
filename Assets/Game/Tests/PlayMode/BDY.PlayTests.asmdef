@@ -1,7 +1,0 @@
-{
-  "name": "BDY.PlayTests",
-  "references": ["BDY.Game", "Unity.Mathematics", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
-  "overrideReferences": true,
-  "precompiledReferences": ["nunit.framework.dll"],
-  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
-}

@@ -28,7 +28,7 @@ namespace BDY
         {
             this.game = game;
             game.Authority.Dug += OnDug;
-            game.Authority.Refused += cargo => { fullText = cargo.Name + " doldu! Bir kaba boşalt"; fullUntil = Time.time + 0.6f; };
+            game.Authority.Refused += cargo => { fullText = cargo.Name + " doldu! Kovaya boşalt"; fullUntil = Time.time + 0.6f; };
             game.Authority.Sold += value => { saleText = $"+{Lira(value)}"; saleUntil = Time.time + 2f; };
             toggle = new InputAction("Ölçümler", binding: "<Keyboard>/f1");
             toggle.Enable();
@@ -80,7 +80,7 @@ namespace BDY
             Shadowed(new Rect(16, Screen.height - 34, Screen.width, 30), tools, small);
 
             Shadowed(new Rect(16, 12, 460, 200),
-                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/boşalt/sat · Q bırak · 1/2/3 alet · Esc imleç\n" +
+                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q kovayı koy · 1/2/3 alet · Esc imleç\n" +
                 "K test küreği (geçici) · V voxel boyutu\nR her şeyi sıfırla · F1 ölçümler", small);
 
             if (Cursor.lockState != CursorLockMode.Locked)
@@ -121,14 +121,24 @@ namespace BDY
             Shadowed(new Rect(bar.x, bar.y - 24, 400, 24), label, small);
             float distance = Vector3.Distance(game.Player.transform.position, SellPoint.Position);
             Shadowed(new Rect(bar.x, bar.y + 20, 400, 24), $"Satış noktası: {distance:0} m", small);
-            string status = CarryText.Status(authority, game.Player.transform.position);
-            if (status != null) Shadowed(new Rect(bar.x, bar.y - 46, 500, 24), status, small);
+            var bucket = authority.Bucket;
+            string held = $"{bucket.Total.ToString("0.00", Turkish)} / {bucket.Capacity.ToString("0.##", Turkish)} m³";
+            if (authority.HasBucket(0)) Shadowed(new Rect(bar.x, bar.y - 46, 500, 24), "Elindeki kova: " + held, small);
+            if (authority.BucketOnGround)
+            {
+
+                float away = Vector3.Distance(game.Player.transform.position, authority.BucketPosition);
+                Shadowed(new Rect(bar.x, bar.y - 46, 500, 24),
+                    $"Yerdeki kova: {held} · {away:0} m", small);
+            }
 
             string hint =
-                CarryText.Hint(authority) ??
-                (Time.time < fullUntil ? fullText :
-                 cargo.IsFull && !doom ? "Doldu! Bir kaba boşalt" :
-                 Time.time < saleUntil ? saleText : null);
+                authority.CanPour(0) ? "E: kovaya boşalt" :
+                authority.NearBucket(0) ? "E: kovayı al" :
+                authority.NearSell(0) && authority.SaleValue(0) > 0 ? "E: sat (" + Lira(authority.SaleValue(0)) + ")" :
+                Time.time < fullUntil ? fullText :
+                cargo.IsFull && !doom ? "Doldu! Kovaya boşalt" :
+                Time.time < saleUntil ? saleText : null;
             if (hint != null) Shadowed(new Rect(0, Screen.height / 2f + 80, Screen.width, 50), hint, big);
         }
 

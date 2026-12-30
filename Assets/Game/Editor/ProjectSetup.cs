@@ -17,26 +17,6 @@ namespace BDY.EditorTools
         [MenuItem("BDY/Projeyi kur")]
         public static void Run()
         {
-            var config = CreateData();
-            BuildScene(config);
-            PlayerSettings.productName = "Bu Dagda Yok";
-            PlayerSettings.companyName = "BuDagdaYok";
-            PlayerSettings.runInBackground = true;
-            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
-            AssetDatabase.SaveAssets();
-            Debug.Log("BDY: proje kuruldu.");
-        }
-
-        /// <summary>Yalnızca veri varlıklarını kurar; sahneye dokunmaz.</summary>
-        [MenuItem("BDY/Verileri güncelle")]
-        public static void UpdateData()
-        {
-            CreateData();
-            AssetDatabase.SaveAssets();
-        }
-
-        static GameConfig CreateData()
-        {
             Directory.CreateDirectory(Data);
             AssetDatabase.Refresh();
 
@@ -60,7 +40,6 @@ namespace BDY.EditorTools
             var doom = Tool("Test Kiyamet Kuregi", "Kıyamet Küreği (test)", ToolVisual.DoomShovel, 320f, 500f, 1.2f, 1f, Vector3.one, 2f, 25f, 1.2f, 0.45f, 0.1f);
 
             var bucket = Container("Kap 2 Kova", "Kova", ContainerVisual.Bucket, 0.6f);
-            var basket = Container("Kap 3 Sepet", "Büyük sepet", ContainerVisual.Basket, 1.5f, 0.85f);
 
             var terrain = MaterialAsset("Arazi", "BDY/VoxelTerrain", m =>
             {
@@ -84,7 +63,7 @@ namespace BDY.EditorTools
             config.sand = sand;
             config.rock = rock;
             config.tools = new[] { hand, spoon, shovel };
-            config.containers = new[] { bucket, basket };
+            config.containers = new[] { bucket };
             config.doomShovelTest = doom;
             config.terrainMaterial = terrain;
             config.groundMaterial = ground;
@@ -101,7 +80,13 @@ namespace BDY.EditorTools
                 EditorUtility.SetDirty(pipeline);
             }
 
-            return config;
+            BuildScene(config);
+            PlayerSettings.productName = "Bu Dagda Yok";
+            PlayerSettings.companyName = "BuDagdaYok";
+            PlayerSettings.runInBackground = true;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            AssetDatabase.SaveAssets();
+            Debug.Log("BDY: proje kuruldu.");
         }
 
         static void BuildScene(GameConfig config)
@@ -160,15 +145,12 @@ namespace BDY.EditorTools
                 t.soundPitch = pitch;
             });
 
-        static ContainerDefinition Container(string file, string display, ContainerVisual visual, float capacity,
-            float moveFactor = 1f, bool needsBothHands = false) =>
+        static ContainerDefinition Container(string file, string display, ContainerVisual visual, float capacity) =>
             Asset<ContainerDefinition>(file, c =>
             {
                 c.displayName = display;
                 c.visual = visual;
                 c.capacity = capacity;
-                c.moveFactor = moveFactor;
-                c.needsBothHands = needsBothHands;
             });
 
         static Material MaterialAsset(string name, string shaderName, System.Action<Material> create)
