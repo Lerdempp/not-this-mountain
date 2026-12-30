@@ -15,6 +15,7 @@ namespace BDY
         public PlayerController Player { get; private set; }
         public ToolUser User { get; private set; }
         public Catalog Catalog { get; private set; }
+        public Settings Settings { get; private set; }
         public float VoxelSize { get; private set; }
 
         InputAction reset, voxel, escape, click, money, mastery;
@@ -57,6 +58,8 @@ namespace BDY
             gameObject.AddComponent<CarryExtrasView>().Init(Player, Authority, carry.Sand);
             Catalog = gameObject.AddComponent<Catalog>();
             Catalog.Init(this);
+            Settings = gameObject.AddComponent<Settings>();
+            Settings.Init(this);
 
             gameObject.AddComponent<DigFeedback>().Init(Player, Authority, Terrain, config);
             gameObject.AddComponent<Hud>().Init(this);
@@ -103,7 +106,7 @@ namespace BDY
         {
             AutoSave();
             if (!Player.InputEnabled) return;
-            if (click.WasPressedThisFrame() && !Catalog.Open) Cursor.lockState = CursorLockMode.Locked;
+            if (click.WasPressedThisFrame() && !Catalog.Open && !Settings.Hovered) Cursor.lockState = CursorLockMode.Locked;
             if (money.WasPressedThisFrame()) Authority.GiveTestMoney(500);
             if (mastery.WasPressedThisFrame()) Authority.GiveTestMastery(0);
             if (escape.WasPressedThisFrame()) Cursor.lockState = CursorLockMode.None;

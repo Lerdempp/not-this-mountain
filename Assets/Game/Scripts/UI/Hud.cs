@@ -96,7 +96,7 @@ namespace BDY
             Shadowed(new Rect(16, Screen.height - 34, Screen.width, 30), tools, small);
 
             if (!game.Catalog.Open) Shadowed(new Rect(16, 12, 460, 220),
-                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q bırak · Tab katalog\n1-7 alet · Esc imleç\n" +
+                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q bırak · Tab katalog\n1-7 alet · Esc imleç ve ayarlar\n" +
                 "K test küreği (geçici) · V voxel boyutu\nR her şeyi sıfırla · F1 ölçümler · F2 para · F3 tüm ustalıklar", small);
 
             if (Cursor.lockState != CursorLockMode.Locked && !game.Catalog.Open)

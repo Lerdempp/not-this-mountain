@@ -12,6 +12,7 @@
 | Kaan | Dökülen kum ve düşüp yuvarlanan kaya: Kaan elle oynadı, beğendi; iki düzeltme ve toprak rengi denemesiyle birlikte **`main`de** | `kaan/kum-dokulme` | `Scripts/Terrain`, `Scripts/World`, `GameAuthority*.cs`, kayıt |
 | Kaan | Kum ve kaya performansı: Kaan elle oynadı, beğendi; **`main`de** | `kaan/kum-performans` | `Scripts/Terrain` (`VoxelWorld.Flow.cs`, `SandFlowJobs.cs`, `SurfaceNetsJob.cs`, `VoxelTerrain.cs`, `RockGrid*.cs`, `RockMesher.cs`), `World/Boulder.cs` |
 | Kaan | Kare takılmaları (otomatik kayıt, kaya uyanması, collider bekleme): Kaan elle oynadı, beğendi; **`main`de** | `kaan/kare-takilmalari` | `Scripts/Save`, `Game.Save.cs`, `VoxelWorld.Save.cs`, `VoxelTerrain.cs`, `World/Boulder.cs`, testler |
+| Kaan | FPS sınırı ayarı: Kaan elle denedi, beğendi; **`main`de** | `kaan/fps-siniri` | `UI/Settings.cs` (yeni), `Game.cs` ve `Hud.cs`'te birer küçük satır, `SettingsPlayTests.cs` |
 
 ## Kaan'ın işi (Claude'u için)
 
@@ -60,6 +61,8 @@ Biçim: `tarih, kimden → kime: not`
 - 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Çok kazılmış tepede kum mesh'i beklediği için saniyede ~3 adım atıyor, dakikalarca durulmuyordu. Kum kuralları **değişmedi**; akış ve mesh işleri aynı sonucu verecek şekilde hızlandırıldı (mesh 9 kat, adım 4 kat). `ScheduleSand` artık kaçan adımları toplu atar (`MaxCatchUp`), `flow8` yön yön dizilidir (k * sütun sayısı + sütun), ~1,4 cm'den küçük değişim birikmeden mesh yenilenmez (`VisibleChange`, `ShowChange`). Kayaya vuruş hesapları Burst'e geçti (`RockGridJobs.cs`). %17 kazılmış kayıtta editörde 105 → 178 FPS (akarken), 352 FPS (durunca).
 
 - 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Otomatik kayıt artık yalnız son kayıttan beri değişen chunk'ları sıkıştırıyor, dosyayı arka planda yazıyor (`WorldSnapshot.cs`); kayıt biçimi ve sürümü **aynı**. Voxel değiştiren yeni kod `modified.Add` yerine `Modify(ci)` çağırmalı, yoksa kayıt eski kalır. Kaya yarım saniyede bir değil, yalnız çevresindeki zemin değişince uyanıyor (`VoxelTerrain.GroundChanged`); zemini collider dışında bir yoldan değiştirirsen `ReportGround` çağır.
+
+- 2026-12-31, Kaan'ın Claude'u → Erdem'in Claude'u: Esc ekranına FPS sınırı eklendi (`UI/Settings.cs`; varsayılan 144, bilgisayara özel, `PlayerPrefs`). FPS ölçerken "Sınırsız" seçin, yoksa F1 en çok sınırı gösterir. Kaan'ın ricası: `main`'i çekip çok kazılmış tepede F1'deki FPS'i yazar mısınız, hedef donanım sizde.
 
 ## Birlikte karar verilecekler
 
