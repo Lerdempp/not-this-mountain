@@ -71,7 +71,7 @@ namespace BDY
     /// Kazma, taşıma, para ve satışın tek yetkili yeri. Aleti, hızı, isabeti, kapasiteyi ve
     /// uzaklığı istemciye güvenmeden kendisi belirler.
     /// </summary>
-    public class GameAuthority
+    public partial class GameAuthority
     {
         public const int DoomToolId = 100;
         public const float UseRange = 3f;
@@ -201,6 +201,7 @@ namespace BDY
         public double SaleValue(int playerId)
         {
             double value = loads.TryGetValue(playerId, out var load) ? load.Value(config.sand, config.rock) : 0;
+            value += CarryValue(playerId);
             return HasBucket(playerId) ? value + Bucket.Value(config.sand, config.rock) : value;
         }
 
@@ -229,6 +230,7 @@ namespace BDY
             containerBuys.Clear();
             upgrades.Clear();
             Deliveries.Clear();
+            ResetCarry();
             shop.Reset();
         }
 
@@ -241,6 +243,7 @@ namespace BDY
             while (puts.Count > 0) Execute(puts.Dequeue());
             while (digs.Count > 0) Execute(digs.Dequeue());
             if (BucketOnGround) Settle();
+            ProcessCarry();
         }
 
         void Execute(UseRequest request)
@@ -252,16 +255,23 @@ namespace BDY
                 Open(player, box);
                 return;
             }
+            if (UseCarry(player)) return;
             if (NearBucket(player))
             {
                 if (CanPour(player)) loads[player].MoveTo(Bucket);
                 else holder = player;
                 return;
             }
+            TrySell(player);
+        }
+
+        void TrySell(int player)
+        {
             double value = SaleValue(player);
             if (!NearSell(player) || value <= 0) return;
             if (loads.TryGetValue(player, out var load)) load.Empty();
             if (HasBucket(player)) Bucket.Empty();
+            EmptyCarry(player);
             shop.Earn(value);
             Sold?.Invoke(value);
             if (shop.TryGift(player, GiftTool))
@@ -312,6 +322,7 @@ namespace BDY
 
         void Execute(PutRequest request)
         {
+            if (PutCarry(request)) return;
             if (!HasBucket(request.playerId) || !Near(request.playerId, request.position)) return;
             holder = Nobody;
             BucketPosition = request.position;
@@ -329,7 +340,7 @@ namespace BDY
         void Execute(DigRequest request)
         {
             var tool = Tool(request.toolId);
-            if (tool == null || !Owns(request.playerId, request.toolId)) return;
+            if (tool == null || !Owns(request.playerId, request.toolId) || HandsBusy(request.playerId)) return;
 
             var levels = Levels(request.playerId, request.toolId);
             nextAllowed.TryGetValue(request.playerId, out float next);

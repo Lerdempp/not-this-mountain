@@ -20,6 +20,9 @@ namespace BDY
         [Header("Taşıma kapları (küçükten büyüğe)")]
         public ContainerDefinition[] containers;
 
+        [Tooltip("Satış noktasının yanında duran el arabası")]
+        public ContainerDefinition wheelbarrow;
+
         [Header("Geçici performans testi (K tuşu)")]
         public ToolDefinition doomShovelTest;
 

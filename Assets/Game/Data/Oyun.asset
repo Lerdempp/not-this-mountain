@@ -27,6 +27,7 @@ MonoBehaviour:
   containers:
   - {fileID: 11400000, guid: f9fb65b7d3382a84c9ba453ff3b50bac, type: 2}
   - {fileID: 11400000, guid: 454c645b0e225c84991e1d880433df57, type: 2}
+  wheelbarrow: {fileID: 11400000, guid: 8d671b8d2a53f9c4fa421b2b91dd8af4, type: 2}
   doomShovelTest: {fileID: 11400000, guid: 0c6235193e766574b9083f7c192c2edf, type: 2}
   terrainMaterial: {fileID: 2100000, guid: ff9c61a341b23f8459a5b2687ade56e2, type: 2}
   groundMaterial: {fileID: 2100000, guid: 844b0cb2489d34e47ba3686b98b4e01a, type: 2}

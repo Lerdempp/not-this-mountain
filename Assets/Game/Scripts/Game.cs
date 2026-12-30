@@ -46,11 +46,14 @@ namespace BDY
 
             Authority.PlayerPosition = _ => Player.transform.position;
             Authority.SellPosition = SellPoint.Position;
+            Authority.PlayerYaw = _ => Player.Yaw;
+            Authority.AddBarrow(config.wheelbarrow, SellPoint.BarrowPosition, 180f);
             new GameObject("Satış noktası").AddComponent<SellPoint>().Init(config);
             var carry = body.AddComponent<CarryView>();
             carry.Init(Player, User, Authority, config);
             gameObject.AddComponent<BucketView>().Init(Authority, config, carry.Sand);
             gameObject.AddComponent<DeliveryView>().Init(Authority, config);
+            gameObject.AddComponent<CarryExtrasView>().Init(Player, Authority, carry.Sand);
             Catalog = gameObject.AddComponent<Catalog>();
             Catalog.Init(this);
 

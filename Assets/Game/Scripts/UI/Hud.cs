@@ -84,7 +84,7 @@ namespace BDY
             Shadowed(new Rect(16, Screen.height - 34, Screen.width, 30), tools, small);
 
             Shadowed(new Rect(16, 12, 460, 220),
-                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q kabı koy · Tab katalog\n1/2/3 alet · Esc imleç\n" +
+                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q bırak · Tab katalog\n1/2/3 alet · Esc imleç\n" +
                 "K test küreği (geçici) · V voxel boyutu\nR her şeyi sıfırla · F1 ölçümler · F2 test parası", small);
 
             if (Cursor.lockState != CursorLockMode.Locked && !game.Catalog.Open)
@@ -139,7 +139,11 @@ namespace BDY
                     $"Yerde: {kind} {held} · {away:0} m", small);
             }
 
+            string barrow = CarryText.Status(authority, game.Player.transform.position);
+            if (barrow != null) Shadowed(new Rect(bar.x, bar.y - 68, 500, 24), barrow, small);
+
             string hint =
+                authority.NearDelivery(0) == null && CarryText.Hint(authority) is string carryHint ? carryHint :
                 authority.NearDelivery(0) != null ? "E: kutuyu aç" :
                 authority.CanPour(0) ? "E: boşalt (" + kind + ")" :
                 authority.NearBucket(0) ? "E: al (" + kind + ")" :
