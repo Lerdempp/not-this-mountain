@@ -181,7 +181,7 @@ Bitiş testi: Oyuncu elden küreğe ve el arabasına kadar 20 dakika sıkılmada
 - [x] Ustalık özellikleri
 - [x] Kazma hızıyla birlikte büyüyen taşıma kapasitesi
 - [x] Alet, geliştirme ve malzeme fiyatları
-- [ ] Kayıt ve yükleme: arazi, para, aletler
+- [x] Kayıt ve yükleme: arazi, para, aletler
 
 ### Aşama 3: Co-op
 
