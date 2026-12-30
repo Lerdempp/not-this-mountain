@@ -101,7 +101,7 @@ namespace BDY
         [ReadOnly] public NativeArray<int> list;
         [WriteOnly] public NativeArray<long> removed;
         [WriteOnly] public NativeArray<long> removedRock;
-        [WriteOnly] public NativeArray<int> masks;
+        [NativeDisableParallelForRestriction] public NativeArray<ulong> wakes;   // chunk başına 27
 
         public void Execute(int n)
         {
@@ -110,7 +110,8 @@ namespace BDY
             int3 first = voxels.ChunkCoord(ci) * VoxelAccess.Size;
             int3 a = math.max(min - first, 0), b = math.min(max - first, VoxelAccess.Size - 1);
             long sum = 0, rock = 0;
-            int mask = 0;
+            ulong* wake = (ulong*)wakes.GetUnsafePtr() + n * WakeMap.Slots;
+            UnsafeUtility.MemClear(wake, WakeMap.Slots * sizeof(ulong));
             float carry = 0.5f;
             for (int y = a.y; y <= b.y; y++)
             for (int z = a.z; z <= b.z; z++)
@@ -132,31 +133,36 @@ namespace BDY
                 h.fill[i] = (byte)(f - take);
                 sum += take;
                 if (h.mat[i] == VoxelMaterial.Rock) rock += take;
-                mask |= NeighbourMask.Of(new int3(x, y, z));
+                WakeMap.Mark(wake, new int3(x, y, z));
             }
             removed[n] = sum;
             removedRock[n] = rock;
-            masks[n] = mask;
         }
     }
 
-    /// <summary>Chunk sınırına yakın bir hücre değişince hangi komşuların etkilendiği (27 bit).</summary>
-    public static class NeighbourMask
+    /// <summary>
+    /// Uyku haritası: her chunk 4×4×4 adet 8'lik bloktur (64 bit). Bir iş, kendi chunk'ı ve
+    /// 26 komşusu için hangi blokların uyanacağını yazar.
+    /// </summary>
+    public static unsafe class WakeMap
     {
-        public static int Of(int3 local)
+        public const int Slots = 27;
+
+        public static int3 Offset(int slot) => new int3(slot % 3, slot / 9, slot / 3 % 3) - 1;
+
+        /// <summary>local'deki değişiklik 2 hücre içindeki blokları uyandırır.</summary>
+        public static void Mark(ulong* slots, int3 local)
         {
-            if (math.all(local >= 2) && math.all(local < VoxelAccess.Size - 2)) return 1 << 13;
-            int3 lo = math.clamp((local - 2) >> 5, -1, 1);
-            int3 hi = math.clamp((local + 2) >> 5, -1, 1);
-            int mask = 0;
+            int3 lo = (local - 2) >> 3, hi = (local + 2) >> 3;
             for (int y = lo.y; y <= hi.y; y++)
             for (int z = lo.z; z <= hi.z; z++)
             for (int x = lo.x; x <= hi.x; x++)
-                mask |= 1 << ((x + 1) + 3 * ((z + 1) + 3 * (y + 1)));
-            return mask;
+            {
+                var block = new int3(x, y, z);
+                int3 chunk = block >> 2, inner = block & 3;
+                slots[(chunk.x + 1) + 3 * ((chunk.z + 1) + 3 * (chunk.y + 1))] |= 1UL << (inner.x + 4 * (inner.z + 4 * inner.y));
+            }
         }
-
-        public static int3 Offset(int bit) => new int3(bit % 3, bit / 9, bit / 3 % 3) - 1;
     }
 
     /// <summary>
@@ -168,10 +174,12 @@ namespace BDY
     {
         public VoxelAccess voxels;
         public float repose;   // tan(durulma açısı)
+        public int rollReach;   // bir adımda en fazla kaç hücre yuvarlanır (0-12)
         public uint tick;
         // Renk grupları aynı dizilerin ayrı aralıklarını kullanır.
         [ReadOnly, NativeDisableContainerSafetyRestriction] public NativeArray<int> list;
-        [NativeDisableParallelForRestriction, NativeDisableContainerSafetyRestriction] public NativeArray<int> masks;
+        [ReadOnly, NativeDisableContainerSafetyRestriction] public NativeArray<ulong> blocks;   // uyanık 8³ bloklar
+        [NativeDisableParallelForRestriction, NativeDisableContainerSafetyRestriction] public NativeArray<ulong> wakes;
         [NativeDisableParallelForRestriction, NativeDisableContainerSafetyRestriction] public NativeArray<float4> flow; // xyz konum, w taşınan birim
 
         public void Execute(int n)
@@ -179,16 +187,23 @@ namespace BDY
             int ci = list[n];
             var h = voxels.chunks[ci];
             int3 first = voxels.ChunkCoord(ci) * VoxelAccess.Size;
-            int mask = 0;
+            ulong* wake = (ulong*)wakes.GetUnsafePtr() + n * WakeMap.Slots;
+            UnsafeUtility.MemClear(wake, WakeMap.Slots * sizeof(ulong));
             float4 moved = 0;
             const int Layer = VoxelAccess.Size * VoxelAccess.Size;
 
+            ulong awake = blocks[n];
             for (int y = 0; y < VoxelAccess.Size; y++)
             for (int zi = 0; zi < VoxelAccess.Size; zi++)
             for (int xi = 0; xi < VoxelAccess.Size; xi++)
             {
                 int x = (tick & 1) != 0 ? VoxelAccess.Size - 1 - xi : xi;
                 int z = (tick & 2) != 0 ? VoxelAccess.Size - 1 - zi : zi;
+                if ((awake & (1UL << ((x >> 3) + 4 * ((z >> 3) + 4 * (y >> 3))))) == 0)
+                {
+                    xi |= 7;   // uyuyan bloğun kalanını atla
+                    continue;
+                }
                 int i = VoxelAccess.Local(x, y, z);
                 int f = h.fill[i];
                 if (f == 0 || h.mat[i] != VoxelMaterial.Sand) continue;
@@ -202,11 +217,13 @@ namespace BDY
                 int room = Room(g - new int3(0, 1, 0), out byte* bf, out byte* bm);
                 if (room > 0)
                 {
-                    int amount = math.min(f, room);
+                    int3 rest = Roll(g - new int3(0, 1, 0), math.min(f, room), math.hash(new int4(g, (int)tick)));
+                    int amount = math.min(math.min(f, room), Room(rest, out bf, out bm));
                     Move(h.fill + i, bf, bm, amount);
                     f -= amount;
-                    mask |= NeighbourMask.Of(l) | NeighbourMask.Of(l - new int3(0, 1, 0));
-                    moved = new float4(voxels.Center(g), moved.w + amount);
+                    WakeMap.Mark(wake, l);
+                    WakeMap.Mark(wake, rest - first);
+                    moved = new float4(voxels.Center(rest), moved.w + amount);
                     if (f == 0) continue;
                 }
 
@@ -218,48 +235,84 @@ namespace BDY
                 for (int k = 0; k < 8 && f > 0; k++)
                 {
                     int dir = (int)((start + (uint)k) & 7);
-                    int3 nb = g + Direction(dir);
-                    int up = voxels.Read(nb + new int3(0, 1, 0));
-                    int fn = voxels.Read(nb);
-                    if (up == 255 || (up > 0 && fn < 255)) continue;
-
-                    float other;
-                    int3 target = nb;
-                    if (fn == 255)
-                    {
-                        other = 1f + up / 255f;
-                        target = nb + new int3(0, 1, 0);
-                    }
-                    else if (fn > 0) other = fn / 255f;
-                    else
-                    {
-                        int f1 = voxels.Read(nb - new int3(0, 1, 0));
-                        if (f1 > 0)
-                        {
-                            other = -1f + f1 / 255f;
-                            if (f1 < 255) target = nb - new int3(0, 1, 0);
-                        }
-                        else
-                        {
-                            other = -2f + voxels.Read(nb - new int3(0, 2, 0)) / 255f;
-                            target = nb - new int3(0, 1, 0);
-                        }
-                    }
-
-                    float excess = (f + above) / 255f - other - repose * ((dir & 1) == 0 ? 1f : 1.41421f);
+                    float excess = Excess(g, dir, (f + above) / 255f, out int3 target);
                     if (excess <= 0f) continue;
                     int amount = math.min(f, (int)(excess * 127.5f));
-                    if (amount < 3 && amount < f) continue;
+                    // Gözle görülmeyen kırıntı aktarımları kaymayı dakikalarca uzatır; yapılmaz.
+                    if (amount < 32 && amount < f) continue;
+                    target = Roll(target, amount, start + (uint)k);
                     amount = math.min(amount, Room(target, out byte* tf, out byte* tm));
                     if (amount <= 0) continue;
                     Move(h.fill + i, tf, tm, amount);
                     f -= amount;
-                    mask |= NeighbourMask.Of(l) | NeighbourMask.Of(target - first);
+                    WakeMap.Mark(wake, l);
+                    WakeMap.Mark(wake, target - first);
                     moved = new float4(voxels.Center(target), moved.w + amount);
                 }
             }
-            masks[n] = mask;
             flow[n] = moved;
+        }
+
+        /// <summary>g'deki height (hücre) yüksekliğindeki kum dir yönüne akar mı? Akıyorsa pozitif döner.</summary>
+        float Excess(int3 g, int dir, float height, out int3 target)
+        {
+            int3 nb = g + Direction(dir);
+            target = nb;
+            int up = voxels.Read(nb + new int3(0, 1, 0));
+            int fn = voxels.Read(nb);
+            if (up == 255 || (up > 0 && fn < 255)) return -1f;
+
+            float other;
+            if (fn == 255)
+            {
+                other = 1f + up / 255f;
+                target = nb + new int3(0, 1, 0);
+            }
+            else if (fn > 0) other = fn / 255f;
+            else
+            {
+                int f1 = voxels.Read(nb - new int3(0, 1, 0));
+                if (f1 > 0)
+                {
+                    other = -1f + f1 / 255f;
+                    if (f1 < 255) target = nb - new int3(0, 1, 0);
+                }
+                else
+                {
+                    other = -2f + voxels.Read(nb - new int3(0, 2, 0)) / 255f;
+                    target = nb - new int3(0, 1, 0);
+                }
+            }
+            return height - other - repose * ((dir & 1) == 0 ? 1f : 1.41421f);
+        }
+
+        /// <summary>
+        /// Kayan kumu yamaç boyunca duracağı yere doğru tek adımda taşır. Aynı anda
+        /// çalışan aynı renkteki chunk'ların birbirinin hücrelerine yazmaması için rollReach 12'yi geçmemelidir.
+        /// </summary>
+        int3 Roll(int3 g, int amount, uint seed)
+        {
+            for (int step = 0; step < rollReach; step++)
+            {
+                if (Room(g - new int3(0, 1, 0), out _, out _) > 0)
+                {
+                    g.y--;
+                    continue;
+                }
+                float height = math.min(voxels.Read(g) + amount, 255) / 255f;
+                bool moved = false;
+                for (int k = 0; k < 8 && !moved; k++)
+                {
+                    int dir = (int)((seed + (uint)(step + k)) & 7);
+                    if (Excess(g, dir, height, out int3 next) > 0f && Room(next, out _, out _) > 0)
+                    {
+                        g = next;
+                        moved = true;
+                    }
+                }
+                if (!moved) break;
+            }
+            return g;
         }
 
         static int3 Direction(int i)

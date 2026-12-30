@@ -11,21 +11,26 @@ namespace BDY
         public bool AutoDig;
 
         PlayerController player;
-        DigAuthority authority;
+        GameAuthority authority;
         GameConfig config;
-        InputAction dig, doom;
+        InputAction dig, doom, use, put;
         InputAction[] select;
         Transform model;
+        public Transform Model => model;
         float nextSwing, swing;
         int lastTool;
 
-        public void Init(PlayerController player, DigAuthority authority, GameConfig config)
+        public void Init(PlayerController player, GameAuthority authority, GameConfig config)
         {
             this.player = player;
             this.authority = authority;
             this.config = config;
             dig = new InputAction("Kaz", binding: "<Mouse>/leftButton");
             doom = new InputAction("Test küreği", binding: "<Keyboard>/k");
+            use = new InputAction("Kullan", binding: "<Keyboard>/e");
+            use.Enable();
+            put = new InputAction("Kovayı koy", binding: "<Keyboard>/q");
+            put.Enable();
             dig.Enable();
             doom.Enable();
             select = new InputAction[config.tools.Length];
@@ -39,7 +44,7 @@ namespace BDY
 
         public void Equip(int toolId)
         {
-            if (toolId != DigAuthority.DoomToolId) lastTool = toolId;
+            if (toolId != GameAuthority.DoomToolId) lastTool = toolId;
             ToolId = toolId;
             if (model != null) Destroy(model.gameObject);
             model = BuildModel(authority.Tool(toolId).visual);
@@ -53,7 +58,10 @@ namespace BDY
             {
                 for (int i = 0; i < select.Length; i++)
                     if (select[i].WasPressedThisFrame()) Equip(i);
-                if (doom.WasPressedThisFrame()) Equip(ToolId == DigAuthority.DoomToolId ? lastTool : DigAuthority.DoomToolId);
+                if (use.WasPressedThisFrame()) authority.Submit(new UseRequest { playerId = 0 });
+                if (put.WasPressedThisFrame())
+                    authority.Submit(new PutRequest { playerId = 0, position = player.transform.position + player.transform.forward });
+                if (doom.WasPressedThisFrame()) Equip(ToolId == GameAuthority.DoomToolId ? lastTool : GameAuthority.DoomToolId);
             }
 
             var tool = authority.Tool(ToolId);

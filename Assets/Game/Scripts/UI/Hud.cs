@@ -17,11 +17,19 @@ namespace BDY
         // Ölçülen hız: kazma sürerken kaldırılan hacim / süre.
         float volume, time, lastHit = -10f, measured;
         int measuredTool = -1;
+        string saleText;
+        float saleUntil;
+        string fullText;
+        float fullUntil;
+
+        static string Lira(double value) => value.ToString(value < 100 ? "0.#" : "#,0", Turkish) + " ₺";
 
         public void Init(Game game)
         {
             this.game = game;
             game.Authority.Dug += OnDug;
+            game.Authority.Refused += cargo => { fullText = cargo.Name + " doldu! Kovaya boşalt"; fullUntil = Time.time + 0.6f; };
+            game.Authority.Sold += value => { saleText = $"+{Lira(value)}"; saleUntil = Time.time + 2f; };
             toggle = new InputAction("Ölçümler", binding: "<Keyboard>/f1");
             toggle.Enable();
         }
@@ -68,15 +76,17 @@ namespace BDY
             string tools = "";
             for (int i = 0; i < game.Config.tools.Length; i++)
                 tools += (i == game.User.ToolId ? $"<b>[{i + 1} {game.Config.tools[i].displayName}]</b>  " : $"{i + 1} {game.Config.tools[i].displayName}  ");
-            if (game.User.ToolId == DigAuthority.DoomToolId) tools += $"<b>[{tool.displayName}]</b>";
+            if (game.User.ToolId == GameAuthority.DoomToolId) tools += $"<b>[{tool.displayName}]</b>";
             Shadowed(new Rect(16, Screen.height - 34, Screen.width, 30), tools, small);
 
             Shadowed(new Rect(16, 12, 460, 200),
-                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · 1/2/3 alet · Esc imleç\n" +
-                "K test küreği (geçici) · V voxel boyutu\nR tepeyi sıfırla · F1 ölçümler", small);
+                "WASD yürü · Shift koş · Boşluk zıpla\nSol tık kaz · E al/sat · Q kovayı koy · 1/2/3 alet · Esc imleç\n" +
+                "K test küreği (geçici) · V voxel boyutu\nR her şeyi sıfırla · F1 ölçümler", small);
 
             if (Cursor.lockState != CursorLockMode.Locked)
                 Shadowed(new Rect(0, Screen.height / 2f + 30, Screen.width, 50), "Başlamak için tıkla", big);
+
+            DrawCargo();
 
             if (!stats) return;
             var levels = game.Authority.Levels(0, game.User.ToolId);
@@ -85,8 +95,51 @@ namespace BDY
                 $"Alet hedefi: {tool.Rate(levels).ToString("0.###", Turkish)} m³/sn\n" +
                 $"Ölçülen: {measured.ToString("0.###", Turkish)} m³/sn\n" +
                 $"Kazılan: {world.RemovedVolume.ToString("0.###", Turkish)} / {world.InitialVolume:0} m³\n" +
-                $"Voxel belleği: {world.VoxelBytes / 1048576} MB\nÜçgen: {game.Terrain.Triangles / 1000} bin\nUyanık chunk: {world.active.Count}";
+                $"Voxel belleği: {world.VoxelBytes / 1048576} MB\nÜçgen: {game.Terrain.Triangles / 1000} bin\nUyanık chunk: {world.AwakeChunks}";
             Shadowed(new Rect(Screen.width - 300, 12, 290, 220), info, small);
+        }
+
+        /// <summary>Kasa, doluluk çubuğu ve satış noktasıyla ilgili ipuçları.</summary>
+        void DrawCargo()
+        {
+            var authority = game.Authority;
+            bool doom = game.User.ToolId == GameAuthority.DoomToolId;
+            var cargo = authority.Load(0, game.User.ToolId);
+            float middle = Screen.width / 2f;
+
+            Shadowed(new Rect(0, 52, Screen.width, 50), "Kasa: " + Lira(authority.Money), big);
+
+            var bar = new Rect(middle - 150, Screen.height - 80, 300, 16);
+            var color = GUI.color;
+            GUI.color = new Color(0, 0, 0, 0.6f);
+            GUI.DrawTexture(bar, Texture2D.whiteTexture);
+            GUI.color = cargo.IsFull ? new Color(0.9f, 0.3f, 0.2f) : new Color(0.85f, 0.68f, 0.4f);
+            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01((float)(cargo.Total / cargo.Capacity)), bar.height), Texture2D.whiteTexture);
+            GUI.color = color;
+
+            string label = $"{cargo.Name}: {cargo.Total.ToString("0.00", Turkish)} / {cargo.Capacity.ToString("0.##", Turkish)} m³";
+            Shadowed(new Rect(bar.x, bar.y - 24, 400, 24), label, small);
+            float distance = Vector3.Distance(game.Player.transform.position, SellPoint.Position);
+            Shadowed(new Rect(bar.x, bar.y + 20, 400, 24), $"Satış noktası: {distance:0} m", small);
+            var bucket = authority.Bucket;
+            string held = $"{bucket.Total.ToString("0.00", Turkish)} / {bucket.Capacity.ToString("0.##", Turkish)} m³";
+            if (authority.HasBucket(0)) Shadowed(new Rect(bar.x, bar.y - 46, 500, 24), "Elindeki kova: " + held, small);
+            if (authority.BucketOnGround)
+            {
+
+                float away = Vector3.Distance(game.Player.transform.position, authority.BucketPosition);
+                Shadowed(new Rect(bar.x, bar.y - 46, 500, 24),
+                    $"Yerdeki kova: {held} · {away:0} m", small);
+            }
+
+            string hint =
+                authority.CanPour(0) ? "E: kovaya boşalt" :
+                authority.NearBucket(0) ? "E: kovayı al" :
+                authority.NearSell(0) && authority.SaleValue(0) > 0 ? "E: sat (" + Lira(authority.SaleValue(0)) + ")" :
+                Time.time < fullUntil ? fullText :
+                cargo.IsFull && !doom ? "Doldu! Kovaya boşalt" :
+                Time.time < saleUntil ? saleText : null;
+            if (hint != null) Shadowed(new Rect(0, Screen.height / 2f + 80, Screen.width, 50), hint, big);
         }
 
         static void Shadowed(Rect rect, string text, GUIStyle style)

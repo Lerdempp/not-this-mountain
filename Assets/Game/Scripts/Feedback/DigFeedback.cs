@@ -16,7 +16,7 @@ namespace BDY
         AudioClip thud, clink;
         float flowing;
 
-        public void Init(PlayerController player, DigAuthority authority, VoxelTerrain terrain, GameConfig config)
+        public void Init(PlayerController player, GameAuthority authority, VoxelTerrain terrain, GameConfig config)
         {
             this.player = player;
             this.config = config;

@@ -15,3 +15,4 @@ MonoBehaviour:
   displayName: Kaya
   color: {r: 0.4, g: 0.37, b: 0.36, a: 1}
   reposeAngle: 90
+  pricePerCubicMeter: 300

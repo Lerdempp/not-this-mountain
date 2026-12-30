@@ -47,7 +47,9 @@ Hız, kumda kişi başı m³/sn değeridir (geliştirmesiz → tam geliştirilmi
 - Rushmore'un hedef süresi 2-3 saattir. Alet süreleri toplamı 2 saattir, yürüme ve taşıma payı üstüne gelir.
 - Rushmore'un çoğu kum ve toprak, küçük kısmı kayadır. Oran Aşama 1 ölçümlerinden sonra belirlenir.
 - Oyuncu sayısı azsa alet gücü 4 / oyuncu sayısı ile çarpılır.
-- Taşıma kapasitesi Aşama 2'de kazma hızıyla birlikte büyür.
+- Taşıma kapasitesi Aşama 2'de kazma hızıyla birlikte büyür. Sıra: el, kova, büyük sepet, el arabası.
+- Her aletin bir taşıma sınırı vardır. Kazılan malzeme aletin üstünde birikir, dolunca kazma durur; oyuncu kovaya gidip boşaltır.
+- Kova yere konabilir. Boşaltılınca dolar; satışa kova taşınır.
 
 ### Alet geliştirmeleri
 
@@ -69,7 +71,7 @@ Kurallar:
 ### Kazma ve kayan kum
 
 - Aletin vurduğu yerde aletin şeklinde boşluk açılır: kürekte büyük, kaşıkta minicik.
-- Voxel birkaç cm'ye indirilmez: 10, 15 ve 25 cm denenir. Küçük izler gerekirse görsel efektle gösterilir.
+- Voxel 15 cm'dir (Aşama 1'de 10, 15 ve 25 cm ölçüldü). Küçük izler gerekirse görsel efektle gösterilir.
 - Çukurun kenarı malzemenin durabileceğinden dikse üstteki malzeme boşluğa akar, eğim oturunca durur.
 - Kum hemen kayar. Toprak biraz dayanır, sonra kayar. Kaya sağlam durur.
 - Kayma malzemeyi korur ve yüzdeyi değiştirmez.
@@ -138,7 +140,7 @@ Bitiş testi:
 Kazılan malzeme bu aşamada yok olur. Yalnızca el, kaşık ve kürek oynanır.
 
 - [x] Unity projesini 3D URP ile kur, Git’e bağla
-- [ ] Birinci şahıs yürüme, koşma, zıplama ve bakış
+- [x] Birinci şahıs yürüme, koşma, zıplama ve bakış
 - [x] 30 metrelik, içi dolu voxel test tepesi
 - [x] Vurulan yerde boşluk açan kazma
 - [x] El, kaşık ve kürek: farklı boyut, şekil ve hız
@@ -146,12 +148,18 @@ Kazılan malzeme bu aşamada yok olur. Yalnızca el, kaşık ve kürek oynanır.
 - [x] El, kaşık ve küreğin gerçek m³/sn hızını ölçme
 - [x] Dik kenarlardan boşluğa kayan kum
 - [x] Kaymayan kaya ve kayan kum olarak iki malzeme
-- [ ] Vuruş sesi, toz ve hafif kamera sarsıntısı
+- [x] Vuruş sesi, toz ve hafif kamera sarsıntısı
 - [x] Yok etme yüzdesi sayacı (dağdan ayrılan hacim / başlangıç hacmi)
-- [ ] 10, 15 ve 25 cm voxelde FPS ve bellek karşılaştırması, voxel boyutu kararı
+- [x] 10, 15 ve 25 cm voxelde FPS ve bellek karşılaştırması, voxel boyutu kararı: **15 cm**
 - [x] Geçici tuşla tam geliştirilmiş Kıyamet Küreği performans testi (500 m³/sn, yaklaşık 6 m yarıçap): seri kazarken ve kum kayarken FPS ölç, akıcı değilse Erdem'e söyle
 
-Ölçüm sonuçları: `Docs/asama1-olcum.txt`. Aşama, Erdem bitiş testini oynayıp onaylayınca kapanır.
+**Aşama 1 kapandı (2026-12-30):** Erdem oynayıp onayladı. Ölçüm sonuçları: `Docs/asama1-olcum.txt`.
+
+Aşama 1'den kalanlar:
+
+- Kum kazıdan sonraki ilk 2 saniye yavaş akar, kayma sürerse hızlanır; dev çukurlar yaklaşık 20 saniyede durur. Durulma açısı 34°.
+- Kıyamet Küreği kazarken ve sonrasındaki kaymada ara takılmalar var (15 cm'de en kötü %1'lik kareler 60 FPS'in altında). Alet oyuna girmeden (Aşama 2) giderilecek.
+- 15 cm ile 150 metrelik dağ, uzak görüntü (LOD) ve bellek çalışması olmadan sığmaz (Aşama 4).
 
 ### Aşama 2: Taşıma, satış ve geliştirme
 
@@ -159,6 +167,7 @@ Bitiş testi: Oyuncu elden küreğe ve el arabasına kadar 20 dakika sıkılmada
 
 - [ ] Elde malzeme taşıma
 - [ ] Doluluk göstergeli kova
+- [ ] Büyük sepet (kovadan büyük, el arabasından küçük)
 - [ ] Fizikli el arabası
 - [ ] Yerden alınan ve bırakılan büyük taşlar
 - [ ] Satış noktası ve malzeme fiyatları
@@ -237,7 +246,6 @@ Bunların hiçbiri Aşama 1’i bekletmez.
 
 | Karar | Öneri | Ne zaman gerekli |
 | --- | --- | --- |
-| Voxel boyutu ne olsun? | 10, 15 ve 25 cm'yi Aşama 1'de ölçerek seç. | Aşama 1 sonu |
 | Rushmore'da kum, toprak ve kaya oranı ne olsun? | Çoğu kum ve toprak; oranı ölçümlere göre seç. | Aşama 1 sonu |
 | El arabasından sonra yük nasıl taşınsın? | Dev mancınık (yükü satışa fırlatır), patronun ikinci el sanayi süpürgesi (hortumla satışa basar), yağlanmış dev kaydırak, roketli el arabası treni. | Aşama 2 başı |
 | Yeni dağda aletler sıfırlansın mı? | Evet, ama terfi bonusu kalsın. | Aşama 4 |

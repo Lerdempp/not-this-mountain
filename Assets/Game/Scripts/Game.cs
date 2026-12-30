@@ -11,7 +11,7 @@ namespace BDY
 
         public GameConfig Config => config;
         public VoxelTerrain Terrain { get; private set; }
-        public DigAuthority Authority { get; private set; }
+        public GameAuthority Authority { get; private set; }
         public PlayerController Player { get; private set; }
         public ToolUser User { get; private set; }
         public float VoxelSize { get; private set; }
@@ -27,7 +27,7 @@ namespace BDY
 
             Terrain = new GameObject("Arazi").AddComponent<VoxelTerrain>();
             Terrain.Build(config, VoxelSize);
-            Authority = new DigAuthority(Terrain, config);
+            Authority = new GameAuthority(Terrain, config);
 
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ground.name = "Zemin";
@@ -42,6 +42,14 @@ namespace BDY
             User = body.AddComponent<ToolUser>();
             User.Init(Player, Authority, config);
             Spawn();
+
+            Authority.PlayerPosition = _ => Player.transform.position;
+            Authority.SellPosition = SellPoint.Position;
+            Authority.PlaceBucket(SellPoint.BucketPosition);
+            new GameObject("Satış noktası").AddComponent<SellPoint>().Init(config);
+            var carry = body.AddComponent<CarryView>();
+            carry.Init(Player, User, Authority, config);
+            gameObject.AddComponent<BucketView>().Init(Authority, config, carry.Sand);
 
             gameObject.AddComponent<DigFeedback>().Init(Player, Authority, Terrain, config);
             gameObject.AddComponent<Hud>().Init(this);
@@ -73,6 +81,7 @@ namespace BDY
         {
             VoxelSize = voxelSize;
             Terrain.Build(config, voxelSize);
+            Authority.Reset();
             Spawn();
         }
 

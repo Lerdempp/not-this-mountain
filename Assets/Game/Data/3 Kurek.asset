@@ -25,3 +25,4 @@ MonoBehaviour:
   range: 3.2
   shake: 0.45
   soundPitch: 0.95
+  carryCapacity: 0.3

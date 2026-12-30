@@ -10,23 +10,44 @@ namespace BDY
     /// <summary>Voxel verisi, kazma ve kum simülasyonu. Sahneden bağımsızdır.</summary>
     public unsafe class VoxelWorld : IDisposable
     {
+        public const int MaxSandChunks = 400;
+        public const int MaxRollReach = 12;
+        /// <summary>Kayan kumun bir adımda alabileceği en uzun yol (hücre).</summary>
+        public int RollReach = MaxRollReach;
+
         public VoxelAccess access;
         public readonly HillShape hill;
+        /// <summary>Uyanık chunk'lar (sırada bekleyen ya da o an işlenen).</summary>
         public readonly HashSet<int> active = new HashSet<int>();
+        /// <summary>Kazıyla değişen, mesh'i hemen yenilenecek chunk'lar.</summary>
+        public readonly HashSet<int> dirty = new HashSet<int>();
+        /// <summary>Kum akışıyla değişen chunk'lar; mesh'i daha seyrek yenilenir.</summary>
+        public readonly HashSet<int> flowDirty = new HashSet<int>();
+        /// <summary>Son kum adımında akışın olduğu yerler (xyz konum, w birim).</summary>
+        public readonly List<float4> flow = new List<float4>();
+        /// <summary>Bir kum adımında işlenecek en fazla chunk. Aşılırsa kum yavaşlar, kare süresi korunur.</summary>
+        public int SandLimit = MaxSandChunks;
+
+        NativeArray<ChunkHeader> chunks;
+        /// <summary>Chunk başına uyanık 8³ bloklar.</summary>
+        NativeArray<ulong> awake;
         /// <summary>Uyanık chunk'ların sırası: en uzun bekleyen önce işlenir.</summary>
         readonly Queue<int> waiting = new Queue<int>();
         readonly List<int> batch = new List<int>();
-        /// <summary>Bir kum adımında işlenecek en fazla chunk. Aşılırsa kum yavaşlar, kare süresi korunur.</summary>
-        const int MaxSandChunks = 160;
-        public readonly HashSet<int> dirty = new HashSet<int>();
-        /// <summary>Son kum adımında akışın olduğu yerler (xyz konum, w birim).</summary>
-        public readonly List<float4> flow = new List<float4>();
-
-        NativeArray<ChunkHeader> chunks;
         readonly List<int> pending = new List<int>();
         readonly float repose;
         uint tick;
 
+        // Arka planda süren kum adımı.
+        bool sandRunning;
+        NativeArray<int> sandList;
+        NativeArray<ulong> sandBlocks, sandWakes;
+        NativeArray<float4> sandFlow;
+
+        public JobHandle SandHandle { get; private set; }
+        public bool SandRunning => sandRunning;
+        /// <summary>Uyanık chunk sayısı, arka planda işlenenler dahil.</summary>
+        public int AwakeChunks => active.Count + (sandRunning ? sandList.Length : 0);
         public long InitialUnits { get; private set; }
         public long RemovedUnits { get; private set; }
         public int StoredChunks { get; private set; }
@@ -46,6 +67,7 @@ namespace BDY
             int across = (int)math.ceil(halfExtent * 2f / chunk);
             var dims = new int3(across, (int)math.ceil((hillHeight + 4f) / chunk), across);
             chunks = new NativeArray<ChunkHeader>(dims.x * dims.y * dims.z, Allocator.Persistent);
+            awake = new NativeArray<ulong>(chunks.Length, Allocator.Persistent);
             access = new VoxelAccess
             {
                 chunks = chunks,
@@ -108,7 +130,7 @@ namespace BDY
             StoredChunks++;
         }
 
-        /// <summary>Boş ya da dolu chunk'ı yazılabilir hale getirir.</summary>
+        /// <summary>Boş ya da dolu chunk'ı yazılabilir hale getirir. Dolu olanlar Flush ile üretilir.</summary>
         void Materialize(int ci)
         {
             var state = chunks[ci].state;
@@ -138,19 +160,26 @@ namespace BDY
 
         bool InDims(int3 c) => math.all(c >= 0) && math.all(c < access.dims);
 
-        /// <summary>Değişen chunk'ı ve etkilenen komşularını uyandırır, mesh'ini kirli sayar.</summary>
-        void Touch(int ci, int mask)
+        void Wake(int ci, ulong blocks)
+        {
+            awake[ci] |= blocks;
+            if (active.Add(ci)) waiting.Enqueue(ci);
+        }
+
+        /// <summary>Bir işin yazdığı blokları uyandırır ve o chunk'ların mesh'ini kirli sayar.</summary>
+        void Touch(int ci, NativeArray<ulong> wakes, int n, HashSet<int> remesh)
         {
             int3 c = access.ChunkCoord(ci);
-            for (int bit = 0; bit < 27; bit++)
+            for (int slot = 0; slot < WakeMap.Slots; slot++)
             {
-                if ((mask & (1 << bit)) == 0) continue;
-                int3 n = c + NeighbourMask.Offset(bit);
-                if (!InDims(n)) continue;
-                int ni = access.ChunkIndex(n);
+                ulong blocks = wakes[n * WakeMap.Slots + slot];
+                if (blocks == 0) continue;
+                int3 neighbour = c + WakeMap.Offset(slot);
+                if (!InDims(neighbour)) continue;
+                int ni = access.ChunkIndex(neighbour);
                 Materialize(ni);
-                Wake(ni);
-                dirty.Add(ni);
+                Wake(ni, blocks);
+                remesh.Add(ni);
             }
         }
 
@@ -160,6 +189,7 @@ namespace BDY
         /// </summary>
         public double Dig(float3 center, float3 forward, float3 axes, float exponent, float volume, float rockFactor, out float rockShare)
         {
+            CompleteSand();
             rockShare = 0f;
             forward = math.normalize(forward);
             float3 side = math.abs(forward.y) > 0.99f ? new float3(1, 0, 0) : math.normalize(math.cross(new float3(0, 1, 0), forward));
@@ -222,11 +252,11 @@ namespace BDY
 
             var removed = new NativeArray<long>(list.Length, Allocator.TempJob);
             var removedRock = new NativeArray<long>(list.Length, Allocator.TempJob);
-            var masks = new NativeArray<int>(list.Length, Allocator.TempJob);
+            var wakes = new NativeArray<ulong>(list.Length * WakeMap.Slots, Allocator.TempJob);
             new BrushApplyJob
             {
                 voxels = access, brush = brush, min = min, max = max, cutBucket = cut, cutFraction = fraction,
-                list = list.AsArray(), removed = removed, removedRock = removedRock, masks = masks,
+                list = list.AsArray(), removed = removed, removedRock = removedRock, wakes = wakes,
             }.Schedule(list.Length, 1).Complete();
 
             long total = 0, rock = 0;
@@ -234,7 +264,7 @@ namespace BDY
             {
                 total += removed[n];
                 rock += removedRock[n];
-                if (removed[n] > 0) Touch(list[n], masks[n]);
+                if (removed[n] > 0) Touch(list[n], wakes, n, dirty);
             }
             Flush();
             RemovedUnits += total;
@@ -242,26 +272,27 @@ namespace BDY
 
             removed.Dispose();
             removedRock.Dispose();
-            masks.Dispose();
+            wakes.Dispose();
             histogram.Dispose();
             list.Dispose();
             return total * UnitVolume;
         }
 
-        /// <summary>Uyanık chunk'larda kumu bir adım ilerletir. Kımıldamayan chunk uyur.</summary>
+        /// <summary>Kumu bir adım ilerletir ve bekler.</summary>
         public void TickSand()
         {
-            flow.Clear();
-            if (active.Count == 0) return;
+            ScheduleSand();
+            CompleteSand();
+        }
+
+        /// <summary>Uyanık chunk'lar için bir kum adımını arka planda başlatır.</summary>
+        public void ScheduleSand()
+        {
+            if (sandRunning || waiting.Count == 0) return;
             tick++;
 
             batch.Clear();
-            while (batch.Count < MaxSandChunks && waiting.Count > 0)
-            {
-                int next = waiting.Dequeue();
-                active.Remove(next);
-                batch.Add(next);
-            }
+            while (batch.Count < SandLimit && waiting.Count > 0) batch.Add(waiting.Dequeue());
 
             var groups = new List<int>[8];
             for (int i = 0; i < 8; i++) groups[i] = new List<int>();
@@ -270,46 +301,71 @@ namespace BDY
                 int3 c = access.ChunkCoord(ci);
                 groups[(c.x & 1) | ((c.y & 1) << 1) | ((c.z & 1) << 2)].Add(ci);
                 // Kum boş komşuya akabilsin.
-                for (int bit = 0; bit < 27; bit++)
+                for (int slot = 0; slot < WakeMap.Slots; slot++)
                 {
-                    int3 n = c + NeighbourMask.Offset(bit);
+                    int3 n = c + WakeMap.Offset(slot);
                     if (InDims(n) && chunks[access.ChunkIndex(n)].state == ChunkState.Air) Materialize(access.ChunkIndex(n));
                 }
             }
 
             int count = batch.Count;
-            var list = new NativeArray<int>(count, Allocator.TempJob);
-            var masks = new NativeArray<int>(count, Allocator.TempJob);
-            var moved = new NativeArray<float4>(count, Allocator.TempJob);
+            sandList = new NativeArray<int>(count, Allocator.TempJob);
+            sandBlocks = new NativeArray<ulong>(count, Allocator.TempJob);
+            sandWakes = new NativeArray<ulong>(count * WakeMap.Slots, Allocator.TempJob);
+            sandFlow = new NativeArray<float4>(count, Allocator.TempJob);
             JobHandle handle = default;
             int offset = 0;
             foreach (var group in groups)
             {
                 if (group.Count == 0) continue;
-                for (int i = 0; i < group.Count; i++) list[offset + i] = group[i];
+                for (int i = 0; i < group.Count; i++)
+                {
+                    int ci = group[i];
+                    sandList[offset + i] = ci;
+                    sandBlocks[offset + i] = awake[ci];
+                    awake[ci] = 0;
+                    active.Remove(ci);
+                }
                 var job = new SandJob
                 {
-                    voxels = access, repose = repose, tick = tick,
-                    list = list.GetSubArray(offset, group.Count),
-                    masks = masks.GetSubArray(offset, group.Count),
-                    flow = moved.GetSubArray(offset, group.Count),
+                    voxels = access, repose = repose, tick = tick, rollReach = RollReach,
+                    list = sandList.GetSubArray(offset, group.Count),
+                    blocks = sandBlocks.GetSubArray(offset, group.Count),
+                    wakes = sandWakes.GetSubArray(offset * WakeMap.Slots, group.Count * WakeMap.Slots),
+                    flow = sandFlow.GetSubArray(offset, group.Count),
                 };
                 handle = job.Schedule(group.Count, 1, handle);
                 offset += group.Count;
             }
-            handle.Complete();
+            SandHandle = handle;
+            sandRunning = true;
+        }
 
-            for (int n = 0; n < count; n++)
+        /// <summary>Süren kum adımını bitirir. Kımıldamayan blok uyur.</summary>
+        public void CompleteSand()
+        {
+            if (!sandRunning) return;
+            SandHandle.Complete();
+            sandRunning = false;
+            SandHandle = default;
+
+            flow.Clear();
+            for (int n = 0; n < sandList.Length; n++)
             {
-                if (masks[n] == 0) continue;
-                Touch(list[n], masks[n]);
-                if (moved[n].w > 0) flow.Add(moved[n]);
+                if (sandFlow[n].w <= 0) continue;
+                Touch(sandList[n], sandWakes, n, flowDirty);
+                flow.Add(sandFlow[n]);
             }
             Flush();
+            DisposeSand();
+        }
 
-            list.Dispose();
-            masks.Dispose();
-            moved.Dispose();
+        void DisposeSand()
+        {
+            sandList.Dispose();
+            sandBlocks.Dispose();
+            sandWakes.Dispose();
+            sandFlow.Dispose();
         }
 
         /// <summary>Bir noktadaki doluluk (0-1), hücreler arasında yumuşatılmış.</summary>
@@ -349,6 +405,7 @@ namespace BDY
         /// <summary>Korunum denetimi: ilk miktar - kaldırılan - kalan. Sıfır olmalıdır.</summary>
         public long ConservationError()
         {
+            CompleteSand();
             long remaining = 0;
             for (int ci = 0; ci < chunks.Length; ci++)
             {
@@ -363,17 +420,18 @@ namespace BDY
         public void WakeAll()
         {
             for (int ci = 0; ci < chunks.Length; ci++)
-                if (chunks[ci].state == ChunkState.Stored) Wake(ci);
-        }
-
-        void Wake(int ci)
-        {
-            if (active.Add(ci)) waiting.Enqueue(ci);
+                if (chunks[ci].state == ChunkState.Stored) Wake(ci, ulong.MaxValue);
         }
 
         public void Dispose()
         {
             if (!chunks.IsCreated) return;
+            if (sandRunning)
+            {
+                SandHandle.Complete();
+                sandRunning = false;
+                DisposeSand();
+            }
             foreach (var h in chunks)
             {
                 if (h.state != ChunkState.Stored) continue;
@@ -381,6 +439,7 @@ namespace BDY
                 UnsafeUtility.Free(h.mat, Allocator.Persistent);
             }
             chunks.Dispose();
+            awake.Dispose();
         }
     }
 }

@@ -45,6 +45,9 @@ namespace BDY
 
         public float range = 3f;
 
+        [Header("Aletin üstünde taşınabilen en fazla yük (m³)")]
+        public float carryCapacity = 0.1f;
+
         [Header("His")]
         public float shake = 0.3f;
         public float soundPitch = 1f;

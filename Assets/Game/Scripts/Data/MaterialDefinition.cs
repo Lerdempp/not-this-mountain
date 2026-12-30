@@ -9,5 +9,7 @@ namespace BDY
         public Color color = Color.gray;
         [Tooltip("Kayabilen malzeme için durulma açısı (derece)")]
         public float reposeAngle = 34f;
+        [Tooltip("Satış fiyatı (₺ / m³)")]
+        public float pricePerCubicMeter = 100f;
     }
 }

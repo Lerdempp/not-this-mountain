@@ -17,6 +17,9 @@ namespace BDY
         [Header("Aletler (1, 2, 3 tuşları)")]
         public ToolDefinition[] tools;
 
+        [Header("Taşıma kapları (küçükten büyüğe)")]
+        public ContainerDefinition[] containers;
+
         [Header("Geçici performans testi (K tuşu)")]
         public ToolDefinition doomShovelTest;
 

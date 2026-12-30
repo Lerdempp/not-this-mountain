@@ -57,11 +57,20 @@ namespace BDY
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             game.Player.InputEnabled = false;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-benchTrade") >= 0)
+            {
+                yield return Trade();
+                Application.Quit();
+                yield break;
+            }
+            game.Authority.IgnoreCargo = true;
             yield return new WaitForSeconds(3f);
             Line($"{SystemInfo.processorType} | {SystemInfo.graphicsDeviceName} | {Screen.width}x{Screen.height}");
 
+            float.TryParse(Argument("-benchSize"), NumberStyles.Float, CultureInfo.InvariantCulture, out float only);
             foreach (float size in game.Config.voxelSizeOptions)
             {
+                if (only > 0 && !Mathf.Approximately(only, size)) continue;
                 var started = Time.realtimeSinceStartup;
                 game.Rebuild(size);
                 var world = game.Terrain.World;
@@ -88,7 +97,7 @@ namespace BDY
                 yield return Measure("Kurek, ayni nokta", 15f, null);
                 yield return Shot($"v{N(size * 100, "0")}_cukur");
 
-                game.User.Equip(DigAuthority.DoomToolId);
+                game.User.Equip(GameAuthority.DoomToolId);
                 int spot = 0;
                 Around(spot);
                 yield return new WaitForSeconds(0.5f);
@@ -99,12 +108,69 @@ namespace BDY
                 });
                 yield return Shot($"v{N(size * 100, "0")}_kiyamet");
                 yield return Measure("Kiyamet sonrasi kum", 6f, null, false);
-                Line($"Korunum hatasi (0 olmali): {world.ConservationError()} birim | uyanik chunk {world.active.Count} | " +
+                float settling = Time.time;
+                while (world.AwakeChunks > 0 && Time.time - settling < 120f) yield return null;
+                Line($"Kum, olcum bittikten sonra {N(Time.time - settling, "0.0")} sn daha akti (son kum siniri {world.SandLimit} chunk)");
+                Line($"Korunum hatasi (0 olmali): {world.ConservationError()} birim | uyanik chunk {world.AwakeChunks} | " +
                      $"voxel bellegi {world.VoxelBytes / 1048576} MB | Unity toplam {Profiler.GetTotalAllocatedMemoryLong() / 1048576} MB");
             }
             Line($"\nKonsol hatasi: {errors}");
             Line("BITTI");
             Application.Quit();
+        }
+
+        /// <summary>Taşıma ve satış döngüsünü baştan sona dener (-benchTrade).</summary>
+        IEnumerator Trade()
+        {
+            var authority = game.Authority;
+            yield return new WaitForSeconds(1f);
+            game.Player.Teleport(new Vector3(1.5f, 0.1f, 62f), 180f, 35f);
+            yield return new WaitForSeconds(1f);
+            yield return Shot("t1_kova");
+            authority.Submit(new UseRequest());
+            yield return new WaitForSeconds(0.5f);
+            Line($"Kova alindi: {authority.HasBucket(0)}");
+
+            Place(44f, -10f, 40f);
+            yield return new WaitForSeconds(0.5f);
+            authority.Submit(new PutRequest { position = game.Player.transform.position + game.Player.transform.forward });
+            yield return new WaitForSeconds(0.3f);
+            Line($"Kova yere kondu: {authority.BucketOnGround}");
+            game.User.Equip(2);
+            yield return new WaitForSeconds(0.5f);
+            game.User.AutoDig = true;
+            yield return new WaitForSeconds(3f);
+            game.User.AutoDig = false;
+            var load = authority.Load(0, 2);
+            var cargo = authority.Bucket;
+            Line($"Kurekte {N(load.Total)} / {N(load.Capacity)} m3, dolu: {load.IsFull}, kovada {N(cargo.Total)}");
+            yield return Shot("t2_kurek_dolu");
+            for (int trip = 0; trip < 2; trip++)
+            {
+                authority.Submit(new UseRequest());
+                yield return new WaitForSeconds(0.3f);
+                Line($"Bosaltildi: kurekte {N(load.Total)}, kovada {N(cargo.Total)}");
+                game.User.AutoDig = true;
+                yield return new WaitForSeconds(3f);
+                game.User.AutoDig = false;
+            }
+            Line($"Tepeden kalkan {N(game.Terrain.World.RemovedVolume)} m3");
+            yield return Shot("t2_kova_dolu");
+            load.Empty();
+            game.Player.Teleport(authority.BucketPosition + new Vector3(0, 0.1f, 1f), 180f, 35f);
+            yield return new WaitForSeconds(0.5f);
+            authority.Submit(new UseRequest());
+            yield return new WaitForSeconds(0.3f);
+            Line($"Kova geri alindi: {authority.HasBucket(0)}");
+
+            game.Player.Teleport(new Vector3(5f, 0.1f, 63.3f), 180f, 20f);
+            yield return new WaitForSeconds(1f);
+            yield return Shot("t3_satis");
+            authority.Submit(new UseRequest());
+            yield return new WaitForSeconds(0.3f);
+            Line($"Satis sonrasi kasa {N(authority.Money)} TL, kovada {N(cargo.Total)}");
+            yield return Shot("t4_satildi");
+            Line($"Korunum hatasi: {game.Terrain.World.ConservationError()} - konsol hatasi: {errors}");
         }
 
         void Place(float z, float x, float pitch)
