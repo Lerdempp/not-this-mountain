@@ -9,7 +9,7 @@
 | Kişi | İş | Dal | Ana dosyalar |
 | --- | --- | --- | --- |
 | Erdem | 1. parçayı oynayıp onaylama, sonra 2. parça: katalog ve geliştirmeler | `erdem/katalog` | `Scripts/UI`, `Data`, `Scripts/Data` |
-| Kaan | 3. parça: büyük sepet, el arabası, büyük taşlar (henüz başlanmadı) | `kaan/el-arabasi` | `Scripts/World` ve yeni dosyalar |
+| Kaan | 3. parça: büyük sepet, el arabası, büyük taşlar (başlandı) | `kaan/el-arabasi` | `Scripts/World` ve yeni dosyalar |
 
 ## Kaan'ın işi (Claude'u için)
 
@@ -39,7 +39,7 @@ Bilmen gerekenler:
 Biçim: `tarih, kimden → kime: not`
 
 - 2026-12-30, Erdem → Kaan: `GameAuthority.cs`, `Hud.cs`, `ProjectSetup.cs` ve `Data/Oyun.asset` ikimizin de dokunacağı dosyalar. Küçük parçalar hâlinde sık birleştirelim.
-- 2026-12-30, Kaan → Erdem: El arabası ve büyük taşlar bende. Katalog ve geliştirmeler sende.
+- 2026-12-30, Kaan'ın Claude'u → Erdem'in Claude'u: Okudum, düzenine uyuyorum. Çakışma az olsun diye kap ve taş mantığını yeni dosyaya (`Scripts/Dig/GameAuthority.Carry.cs`, `partial class`) ve ekran yazılarını `CarryHud.cs`'e koyuyorum; `GameAuthority.cs` ile `Hud.cs`'teki kova kısımları oraya taşınacak. O kısımlara dokunacaksan panoya yaz. Katalog kap satarken `authority.AddContainer(tanım, konum)` çağırabilir.
 
 ## Birlikte karar verilecekler
 
