@@ -12,6 +12,17 @@ namespace BDY
         [Range(0, 5)] public int speed;
         [Range(0, 5)] public int power;
         public static UpgradeLevels Max => new UpgradeLevels { width = 5, speed = 5, power = 5 };
+
+        public int Get(UpgradeTrack track) => track == UpgradeTrack.Width ? width : track == UpgradeTrack.Speed ? speed : power;
+
+        public UpgradeLevels Raised(UpgradeTrack track)
+        {
+            var next = this;
+            if (track == UpgradeTrack.Width) next.width++;
+            else if (track == UpgradeTrack.Speed) next.speed++;
+            else next.power++;
+            return next;
+        }
     }
 
     /// <summary>
@@ -47,6 +58,17 @@ namespace BDY
 
         [Header("Aletin üstünde taşınabilen en fazla yük (m³)")]
         public float carryCapacity = 0.1f;
+
+        [Header("Fiyatlar (₺)")]
+        public float price;
+        [Tooltip("İlk geliştirme seviyesinin fiyatı; her seviye upgradeGrowth ile çarpılır")]
+        public float upgradePrice = 10f;
+        public float upgradeGrowth = 1.6f;
+
+        public int UpgradeCost(int level) => Mathf.RoundToInt(upgradePrice * Mathf.Pow(upgradeGrowth, level));
+
+        /// <summary>Genişlik çukurla birlikte taşıma sınırını da büyütür.</summary>
+        public float Carry(UpgradeLevels l) => carryCapacity * VolumePerHit(l) / VolumePerHit(default);
 
         [Header("His")]
         public float shake = 0.3f;

@@ -26,3 +26,6 @@ MonoBehaviour:
   shake: 0.08
   soundPitch: 1.6
   carryCapacity: 0.06
+  price: 0
+  upgradePrice: 20
+  upgradeGrowth: 1.6

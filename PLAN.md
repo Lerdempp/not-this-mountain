@@ -50,6 +50,8 @@ Hız, kumda kişi başı m³/sn değeridir (geliştirmesiz → tam geliştirilmi
 - Taşıma kapasitesi Aşama 2'de kazma hızıyla birlikte büyür. Sıra: el, kova, büyük sepet, el arabası.
 - Her aletin bir taşıma sınırı vardır. Kazılan malzeme aletin üstünde birikir, dolunca kazma durur; oyuncu kovaya gidip boşaltır.
 - Kova yere konabilir. Boşaltılınca dolar; satışa kova taşınır.
+- İki ayrı ilerleme kolu ve iki ayrı satın alma sekmesi vardır: kazma (el, kaşık, kürek) ve taşıma (el, kova, sepet). İkisi Tab kataloğunda ayrı sekmelerdir.
+- Oyuna yalnızca elle başlanır; kova da satın alınır. Kap takımın ortağıdır.
 
 ### Alet geliştirmeleri
 
@@ -165,13 +167,13 @@ Aşama 1'den kalanlar:
 
 Bitiş testi: Oyuncu elden küreğe ve el arabasına kadar 20 dakika sıkılmadan ilerliyor.
 
-- [ ] Elde malzeme taşıma
-- [ ] Doluluk göstergeli kova
+- [x] Elde malzeme taşıma
+- [x] Doluluk göstergeli kova
 - [ ] Büyük sepet (kovadan büyük, el arabasından küçük)
 - [ ] Fizikli el arabası
 - [ ] Yerden alınan ve bırakılan büyük taşlar
-- [ ] Satış noktası ve malzeme fiyatları
-- [ ] Ortak kasa
+- [x] Satış noktası ve malzeme fiyatları
+- [x] Ortak kasa
 - [ ] Şirket kataloğu ve gökten düşen kutu
 - [ ] Diğer Rushmore aletleri: çelik kürek, dev kürek, roketli kürek, Kıyamet Küreği
 - [ ] Alet geliştirmeleri satın alma (Genişlik, Hız, Güç) ve görünüm değişimi

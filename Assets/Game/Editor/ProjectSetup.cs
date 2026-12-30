@@ -34,12 +34,13 @@ namespace BDY.EditorTools
                 m.pricePerCubicMeter = 300f;
             });
 
-            var hand = Tool("1 El", "El", ToolVisual.Hand, 0.01f, 0.03f, 0.55f, 0.4f, new Vector3(1.4f, 0.7f, 0.8f), 2f, 2.5f, 0.12f, 0.75f, 0.03f);
-            var spoon = Tool("2 Kasik", "Kaşık", ToolVisual.Spoon, 0.05f, 0.2f, 0.4f, 0.28f, new Vector3(0.8f, 0.8f, 1.35f), 2f, 2.6f, 0.08f, 1.6f, 0.06f);
-            var shovel = Tool("3 Kurek", "Kürek", ToolVisual.Shovel, 0.4f, 2.5f, 0.8f, 0.5f, new Vector3(1.45f, 0.65f, 1.1f), 4f, 3.2f, 0.45f, 0.95f, 0.3f);
-            var doom = Tool("Test Kiyamet Kuregi", "Kıyamet Küreği (test)", ToolVisual.DoomShovel, 320f, 500f, 1.2f, 1f, Vector3.one, 2f, 25f, 1.2f, 0.45f, 0.1f);
+            var hand = Tool("1 El", "El", ToolVisual.Hand, 0.01f, 0.03f, 0.55f, 0.4f, new Vector3(1.4f, 0.7f, 0.8f), 2f, 2.5f, 0.12f, 0.75f, 0.03f, 0f, 5f);
+            var spoon = Tool("2 Kasik", "Kaşık", ToolVisual.Spoon, 0.05f, 0.2f, 0.4f, 0.28f, new Vector3(0.8f, 0.8f, 1.35f), 2f, 2.6f, 0.08f, 1.6f, 0.06f, 0f, 20f);
+            var shovel = Tool("3 Kurek", "Kürek", ToolVisual.Shovel, 0.4f, 2.5f, 0.8f, 0.5f, new Vector3(1.45f, 0.65f, 1.1f), 4f, 3.2f, 0.45f, 0.95f, 0.3f, 500f, 100f);
+            var doom = Tool("Test Kiyamet Kuregi", "Kıyamet Küreği (test)", ToolVisual.DoomShovel, 320f, 500f, 1.2f, 1f, Vector3.one, 2f, 25f, 1.2f, 0.45f, 0.1f, 0f, 10f);
 
-            var bucket = Container("Kap 2 Kova", "Kova", ContainerVisual.Bucket, 0.6f);
+            var bucket = Container("Kap 2 Kova", "Kova", ContainerVisual.Bucket, 0.6f, 30f);
+            var basket = Container("Kap 3 Sepet", "Sepet", ContainerVisual.Basket, 2f, 400f);
 
             var terrain = MaterialAsset("Arazi", "BDY/VoxelTerrain", m =>
             {
@@ -63,7 +64,7 @@ namespace BDY.EditorTools
             config.sand = sand;
             config.rock = rock;
             config.tools = new[] { hand, spoon, shovel };
-            config.containers = new[] { bucket };
+            config.containers = new[] { bucket, basket };
             config.doomShovelTest = doom;
             config.terrainMaterial = terrain;
             config.groundMaterial = ground;
@@ -128,7 +129,7 @@ namespace BDY.EditorTools
         }
 
         static ToolDefinition Tool(string file, string display, ToolVisual visual, float baseRate, float maxRate,
-            float baseInterval, float maxInterval, Vector3 axes, float exponent, float range, float shake, float pitch, float carry) =>
+            float baseInterval, float maxInterval, Vector3 axes, float exponent, float range, float shake, float pitch, float carry, float price, float upgrade) =>
             Asset<ToolDefinition>(file, t =>
             {
                 t.displayName = display;
@@ -141,16 +142,19 @@ namespace BDY.EditorTools
                 t.shapeExponent = exponent;
                 t.range = range;
                 t.carryCapacity = carry;
+                t.price = price;
+                t.upgradePrice = upgrade;
                 t.shake = shake;
                 t.soundPitch = pitch;
             });
 
-        static ContainerDefinition Container(string file, string display, ContainerVisual visual, float capacity) =>
+        static ContainerDefinition Container(string file, string display, ContainerVisual visual, float capacity, float price) =>
             Asset<ContainerDefinition>(file, c =>
             {
                 c.displayName = display;
                 c.visual = visual;
                 c.capacity = capacity;
+                c.price = price;
             });
 
         static Material MaterialAsset(string name, string shaderName, System.Action<Material> create)
